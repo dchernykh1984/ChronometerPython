@@ -12,9 +12,12 @@ point=0
 ```
 
 - Named by `side_file` after the file it describes, beside it.
-- Written in one step by a writer thread of its own, one file at a time, with the values current when it
-  writes: at start for each file that exists, results and groups; after a write of the file whose sidecar this run has not written with
-  the current values (results), or on "Save group" (groups); one second after the priority, the device id, the
-  point or a path last changed, for a file that exists. A crossing never waits for it.
+- `device_id` as the generator's contract asks: `#` and line breaks dropped, at most 64 characters.
+- To give the protocol generator a device by hand, copy the results file with its sidecar, not the whole data
+  folder: the results and groups files side by side there are two pairs, which it refuses.
+- Written in one step by a writer thread of its own, one file at a time, with the values current when it writes: at
+  start for each file that exists, results and groups; after a write of the file whose sidecar this run has not
+  written with the current values (results), or on "Save group" (groups); one second after the priority, the device
+  id, the point or a path last changed, for a file that exists. A crossing never waits for it.
 - A failure is tried again two seconds on, and said once in the action log. At close the pending writes get one
   last try; the close waits two seconds at most.

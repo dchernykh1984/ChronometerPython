@@ -8,7 +8,8 @@ Facts about the program are from its code on 2026-12-14 (main 6524a65).
   (`_HTTP_CONFIG_DEFAULTS` in `app/models.py`). On the window: a spin box "Priority" with the range 1-99, in the
   site's box beside the token and the point (spec, US1), so no other value can be entered; a value read from the
   file that is no whole number of 1-99 reads as 50 and is a line in the action log, saying why (FR-006):
-  `load_http_config` returns the reason with the settings, and the window writes it once its log exists. A hint
+  `load_http_config` keeps returning its dict, the value as read; `models.priority_value(cfg)` gives the number and
+  the reason, and the window calls it once its log exists. A hint
   beside it names the range -- so a typed 0 or 100 that the box does not take is explained --, says a smaller
   number is more trusted and equal numbers on every device change nothing, and that the priority and the point
   name the device in its files too, for a meeting run without the site.
@@ -25,25 +26,32 @@ Facts about the program are from its code on 2026-12-14 (main 6524a65).
 - **A change of the priority** is sent again by itself -- FR-004 -- under four conditions, so that no stream goes
   where it would not have gone today:
   1. only to the target the stream was last sent to: each stream keeps, in `http_config.txt`, what its last
-     successful upload carried -- a digest of the site, the token, the device id, the point (the results stream)
-     and the file's path, compared as the program compares paths (`_same_file`: a path typed with backslashes
-     is the same after a restart) (`sent_finish`, `sent_group`), and its priority (`sent_priority_finish`,
+     successful upload carried -- a digest of the site, the token, the device id, the point (the results stream) and
+     the file's path, compared as the program compares paths (`_same_file`: a path typed with backslashes is the
+     same after a restart) (`sent_finish`, `sent_group`), and its priority (`sent_priority_finish`,
      `sent_priority_group`) --, recorded from the values the upload was made with, handed back with its answer,
-     never from the settings when the answer comes; a stream whose recorded target is not the current one is not
-     sent -- a laptop with last week's groups file never sends it to this week's event, and a point or a device id
-     changed since waits for the next mark, as today;
+     never from the settings when the answer comes, with the revision it carried: a success of a lower revision than
+     the one recorded is ignored, as two uploads of one stream may answer out of order; a stream whose recorded
+     target is not the current one is not sent -- a laptop with last week's groups file never sends it to this
+     week's event, and a point or a device id changed since waits for the next mark, as today;
   2. only once the number has settled: two seconds after the last change of the spin box, and never while the
      window fills the fields at start -- a flag of its own around `_apply_http_config_to_ui`, since filling the
      fields fires their signals (`app/main_window.py`, the comment on the settings' debounce);
   3. only when it differs from the number that stream last carried (`sent_priority_*`), and only once the site's
-     word on it is known: while an upload of the stream is in flight the check waits for its answer, and a stream
-     whose try failed since its last success counts as not knowing the number -- an upload timed out after the site
-     stored it may have left another one there;
+     word on it is known: while an upload of the stream is in flight the check waits for its answer; and when an
+     upload carrying another number than `sent_priority_*` starts, `sent_priority_*` is cleared on disk -- unknown
+     until a success records the number again --, so a failure, a timeout the site did store, or a close dropping
+     the answer (`closeEvent` disconnects the workers) leaves the number unknown, and it is sent again, at start
+     too. An upload carrying the recorded number changes nothing: with the priority untouched, a lost network
+     sends nothing that today's program would not;
   4. with the stream's next revision and the lines of the file its last upload read (the path of condition 1) as
-     they are; a file that is missing, unreadable or empty waits for the next try -- a re-send never sends an
-     empty snapshot, only a write does, as today.
-- **Each answer** for a stream -- a crossing's upload or a re-send, a success or a failure -- runs the check again:
-  a priority set back while an upload carrying another was in flight is sent after its answer.
+     they are, read in the worker as today's upload reads them; a file that is missing or unreadable waits for the
+     next try, and so does an empty one unless the last successful upload was itself empty (its line count kept
+     with `sent_*`) -- a file emptied on purpose carries the new number like any other, and a re-send never
+     empties the site's stream on its own. A worker that finds nothing to send answers so, and nothing is sent.
+- **Each answer** for a stream runs the check again: a success sends at once what the check finds -- a priority
+  set back while an upload carrying another was in flight is sent after its answer --, a failure only arms the
+  pause, never a send at once, so an offline laptop does not loop.
 - **Each try** checks conditions 1, 3 and 4 again; a failure is tried again after a growing pause, 10 s up to 5
   minutes, until the site has the number or the number changes again; the action log says each try's answer.
   The backups' retry is the model.
@@ -72,11 +80,13 @@ Facts about the program are from its code on 2026-12-14 (main 6524a65).
   - the groups sidecar on "Save group", by the same rule;
   - both one second after the priority, the device id, the point or a path last changed, for a file that exists,
     so a path typed letter by letter leaves no sidecar of a half-typed name.
-- **One writer**: a thread of its own keeps the latest request for each file and writes one file at a time, with
-  the values current when it writes -- two writes never share `write_in_one_step`'s temporary name, and an older
-  write never lands last. Its path is the program's, `app_path(side_file(...))`, as a backup's is: a relative
-  results path names the same folder whatever the working directory. A write that fails is tried again two
-  seconds on, as a backup is; the action log says so once, through a signal to the window's thread.
+- **One writer**: a daemon thread of its own (`threading.Thread(daemon=True)`, not a `QThread`, so a write stuck in
+  the system on a dead stick neither keeps the process alive nor aborts it at close) keeps the latest request for
+  each file and writes one file at a time, with the values current when it writes -- two writes never share
+  `write_in_one_step`'s temporary name, and an older write never lands last. Its path is the program's,
+  `app_path(side_file(...))`, as a backup's is: a relative results path names the same folder whatever the working
+  directory. A write that fails is tried again two seconds on, as a backup is; the action log says so once, through
+  a signal to the window's thread.
 - **At close**: the one-second delay is flushed, as the settings' save is; each pending write gets one last try,
   then the writer stops -- the close waits two seconds at most, and a write still failing is said in the log.
 - **The point names the device in its files as on the site**: the "Point" field stays in the site's box, beside

@@ -30,8 +30,9 @@ files in [data-model.md](data-model.md), the exchanges in [contracts/](contracts
 and groups files.
 
 **Testing**: pytest with the 90% gate; a Qt-level test through the `win` fixture for the setting; no network
-(the upload functions are called with a stubbed transport, as today). The `win` fixture stubs the sidecar writer
-before the window is built, so the start's write never touches the repository's `data/` (`_data_untouched`).
+(the upload functions are called with a stubbed transport, as today). The `win` fixture -- and
+`tests/test_sources_window.py`, which builds the window without it -- stubs the sidecar writer before the window is
+built, so the start's write never touches the repository's `data/` (`_data_untouched`).
 
 **Target Platform**: Windows, macOS, Linux, portable builds.
 
