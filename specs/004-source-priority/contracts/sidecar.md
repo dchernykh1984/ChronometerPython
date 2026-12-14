@@ -11,7 +11,8 @@ stream=crossings                        stream=groups
 point=0
 ```
 
-- In one step, with its sync, beside the file it describes, named after it (`side_file`).
-- When the program starts with the file, when the file's path changes, and when the priority, the device id or
-  the point changes; never on a crossing.
-- A failure is one line in the action log; the next change writes it again.
+- Named by `side_file` after the file it describes, beside it.
+- Written in one step on a worker thread: after the file's first write of a run (results) or on "Save group"
+  (groups), and one second after the priority, the device id, the point or a path last changed, for a file that
+  exists. Never on a crossing.
+- A failure is tried again two seconds on, and said once in the action log.
