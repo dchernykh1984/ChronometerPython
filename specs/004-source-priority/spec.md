@@ -20,6 +20,9 @@ generator keeps the more trusted source's.
 - The tracks' priority is set on the event's page on the site; every other source's in the program that makes
   its marks -- this one among them.
 - Equal priorities work as today. Which source is trusted more is the user's to say.
+- Second round, the same day: the default is one number for every timing program, 50, the tracks' on the site
+  being larger; the priorities work without the site too -- with local files and FTP --, so the chronometer
+  writes its priority into its files as well; the photo finish will send its crossings to the site by itself.
 
 The rule is shared with the phone chronometer (ChronometerAndroid, its `specs/002-source-priority/`), which
 refers to this specification; the site's part is cycling-site `specs/447-online-judge/`, the generator's
@@ -46,6 +49,8 @@ it to 5: the next upload carries 5, with no new cutoff needed. A chronometer nev
 2. **Given** the priority changed with marks already sent, **Then** the chronometer uploads again, so the site
    holds the new number without waiting for the next mark.
 3. **Given** a site that does not know the field, **Then** the upload succeeds as today.
+5. **Given** a meeting run without the site, **Then** the files the chronometer writes carry its priority, and
+   a protocol generator that does not know of it reads them as today.
 4. **Given** the program restarted, **Then** the priority is the one set.
 
 ---
@@ -79,16 +84,19 @@ its number.
 
 - **FR-001**: The chronometer MUST have a priority setting: a whole number from 1 to 99, a smaller one the more
   trusted, kept with the site's settings and through a restart.
-- **FR-002**: The setting's default MUST be [NEEDS CLARIFICATION: the maintainer asks for a default and names
-  no number. Assumed: 50 in every timing program, so that a meeting where nobody sets anything has equal
-  priorities and works as today; the tracks' default on the site is larger].
+- **FR-002**: The setting's default MUST be 50, the same in every timing program: a meeting where nobody sets
+  anything has equal priorities and works as today.
 - **FR-003**: Every upload of finish times, control point times and group starts MUST carry the priority.
 - **FR-004**: A change of the priority MUST be uploaded without waiting for the next mark.
 - **FR-005**: A site that ignores the priority MUST be served as today.
 - **FR-006**: The setting MUST refuse what is no whole number of the range, and say why.
-- **FR-007**: The chronometer's own files MUST [NEEDS CLARIFICATION: carry the priority too -- and how --, so
-  that a meeting run from local files or FTP, without the site, has priorities; or stay as they are, the
-  priorities working with the site only? Assumed: stay as they are].
+- **FR-007**: The chronometer's own files MUST carry its priority, so that a meeting run from local files or
+  FTP has priorities as one run through the site has; an older version of the protocol generator MUST still
+  read the files.
+- **FR-009**: The chronometer MUST say the time zone its marks are written in, with its priority
+  [NEEDS CLARIFICATION: the protocol generator counts its delay in UTC (the maintainer: races cross several
+  time zones) and must know each source's zone. Is a chronometer's clock always in the event's zone, which the
+  site knows, or does each device say its own? Assumed: each device says its own].
 - **FR-008**: All of one chronometer's marks MUST share its priority, whatever made them -- a hand, its beam,
   its chips.
 
@@ -106,6 +114,5 @@ its number.
 
 Each stands until the maintainer confirms it (asked 2026-12-14).
 
-- A priority is of the chronometer, not of each mark: the line `number#time#action#` stays as it is.
-- The photo finish corrects a chronometer's file and sends nothing to the site by itself: how its marks get a
-  priority is asked of the maintainer apart.
+- A priority is of the chronometer, not of each mark: the line `number#time#action#` stays as it is, and the
+  priority travels beside the lines.
