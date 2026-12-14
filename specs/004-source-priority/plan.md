@@ -9,8 +9,8 @@
 ## Summary
 
 The chronometer gets one more site setting, its priority -- a whole number 1-99, 50 by default, a smaller one
-the more trusted. It sends it with every upload of its three streams, uploads again at once when it changes, and
-writes it into a sidecar beside its results file and its groups file, `results.source.txt` and
+the more trusted. It sends it with every upload of its three streams, sends again the streams it already sent to
+the event when the number changes, and writes it into a sidecar beside its results file and its groups file, `results.source.txt` and
 `groups.source.txt`, so that a meeting run from files, without the site, has priorities too. Crossings, their
 files and their format do not change (constitution I, V). The sidecar's format is the protocol generator's
 contract, shared with the phone chronometer and the photo finish (FinishProtocolGeneratorPython
@@ -80,8 +80,9 @@ app/models.py           + `priority` in the site settings, with its default and 
 app/http_io.py          + `priority` in the three uploads
 app/device_files.py     + the sidecar's name, beside the existing side files
 app/source_file.py      new: the sidecar's text, written in one step (results_file.write_in_one_step)
-app/main_window.py      + the "Priority" field beside the device id and the point; on a change: save, write
-                        the sidecars, upload both streams again
+app/main_window.py      + the "Priority" field; the "Point" field moved to the results file's row; on a
+                        settled change of the priority: the streams already sent to this event sent again, with
+                        retries; the sidecars written on a worker thread
 specs/app/chronometer.md   the Files and Site exchange sections
 tests/                  test_models (setting), test_http_io (payload), test_source_file (sidecar), a Qt test
 ```
