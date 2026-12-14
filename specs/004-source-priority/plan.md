@@ -25,10 +25,13 @@ files in [data-model.md](data-model.md), the exchanges in [contracts/](contracts
 
 **Primary Dependencies**: none new.
 
-**Storage**: `data/http_config.txt` gains `priority`; two sidecar files beside the results and groups files.
+**Storage**: `data/http_config.txt` gains `priority` and, for each stream, what its last successful upload carried
+(`sent_finish`, `sent_group`, `sent_priority_finish`, `sent_priority_group`); two sidecar files beside the results
+and groups files.
 
 **Testing**: pytest with the 90% gate; a Qt-level test through the `win` fixture for the setting; no network
-(the upload functions are called with a stubbed transport, as today).
+(the upload functions are called with a stubbed transport, as today). The `win` fixture stubs the sidecar writer
+before the window is built, so the start's write never touches the repository's `data/` (`_data_untouched`).
 
 **Target Platform**: Windows, macOS, Linux, portable builds.
 
@@ -90,8 +93,8 @@ tests/                  test_models (setting), test_http_io (payload), test_prio
                         test_source_file (sidecar, writer), a Qt test
 ```
 
-**Structure Decision**: one small module for the sidecar; the rest is a field more where the settings and the
-uploads already are.
+**Structure Decision**: two small Qt-free modules, the sidecar's and the re-send's rules; the rest is a field more
+where the settings and the uploads already are.
 
 ## The order of work
 
