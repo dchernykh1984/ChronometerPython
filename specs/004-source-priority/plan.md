@@ -79,12 +79,15 @@ specs/004-source-priority/
 app/models.py           + `priority` in the site settings, with its default and its check
 app/http_io.py          + `priority` in the three uploads
 app/device_files.py     + the sidecar's name, beside the existing side files
-app/source_file.py      new: the sidecar's text, written in one step (results_file.write_in_one_step)
-app/main_window.py      + the "Priority" field; the "Point" field moved to the results file's row; on a
-                        settled change of the priority: the streams already sent to this event sent again, with
-                        retries; the sidecars written on a worker thread
+app/source_file.py      new: the sidecar's text, written in one step (results_file.write_in_one_step), and its
+                        writer thread: the latest request a file, one file at a time
+app/priority_resend.py  new, Qt-free: what a stream's last upload carried, the four conditions, the pauses
+app/main_window.py      + the "Priority" field beside the point in the site's box, with its hint; the settle
+                        timer, the start check and the retries calling priority_resend; the upload's own values
+                        handed back with its answer; the writer waited for at close
 specs/app/chronometer.md   the Files and Site exchange sections
-tests/                  test_models (setting), test_http_io (payload), test_source_file (sidecar), a Qt test
+tests/                  test_models (setting), test_http_io (payload), test_priority_resend (conditions, pauses),
+                        test_source_file (sidecar, writer), a Qt test
 ```
 
 **Structure Decision**: one small module for the sidecar; the rest is a field more where the settings and the
