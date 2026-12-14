@@ -23,6 +23,8 @@ generator keeps the more trusted source's.
 - Second round, the same day: the default is one number for every timing program, 50, the tracks' on the site
   being larger; the priorities work without the site too -- with local files and FTP --, so the chronometer
   writes its priority into its files as well; the photo finish will send its crossings to the site by itself.
+- Third round: no time zone is added to the marks and they are not written in UTC -- the chronometer writes
+  local time as today, and the protocol generator takes every mark in its own computer's zone.
 
 The rule is shared with the phone chronometer (ChronometerAndroid, its `specs/002-source-priority/`), which
 refers to this specification; the site's part is cycling-site `specs/447-online-judge/`, the generator's
@@ -93,10 +95,6 @@ its number.
 - **FR-007**: The chronometer's own files MUST carry its priority, so that a meeting run from local files or
   FTP has priorities as one run through the site has; an older version of the protocol generator MUST still
   read the files.
-- **FR-009**: The chronometer MUST say the time zone its marks are written in, with its priority
-  [NEEDS CLARIFICATION: the protocol generator counts its delay in UTC (the maintainer: races cross several
-  time zones) and must know each source's zone. Is a chronometer's clock always in the event's zone, which the
-  site knows, or does each device say its own? Assumed: each device says its own].
 - **FR-008**: All of one chronometer's marks MUST share its priority, whatever made them -- a hand, its beam,
   its chips.
 
