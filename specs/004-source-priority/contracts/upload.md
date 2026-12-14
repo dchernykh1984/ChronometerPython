@@ -6,8 +6,8 @@ The site's side: cycling-site `specs/447-online-judge/contracts/timing-streams.m
   sent when the stream is sent today.
 - A change of the priority, once settled -- and at start, and after each answer --, sends again each stream whose
   last successful upload went to the current site, token, device id, point (the results stream) and file and
-  carried another priority, and none is in flight, with
-  `client_revision` raised and the lines of that file as they are; a file missing or empty waits, so a re-send is
-  never an empty snapshot; a failure is tried again with a growing pause (research R2).
+  carried another priority -- or whose priority is unknown since an upload carrying another started --, and none
+  is in flight, with `client_revision` raised and the lines of that file as they are; a file missing waits, an
+  empty one too unless the last upload was empty; a failure arms a growing pause (research R2).
 - A change of the device id or the point sends nothing by itself.
 - A site that does not know the field ignores it; the answer is read as today.
