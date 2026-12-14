@@ -4,10 +4,10 @@
 
 | Key | Value | Rule |
 | --- | --- | --- |
-| site_url, token, device_id, point_number, rev_finish, rev_group | as today | `point_number` is now shown with the results file (R3) |
+| site_url, token, device_id, point_number, rev_finish, rev_group | as today | the priority's field beside `point_number` in the site's box (R1) |
 | priority | whole number 1-99 | 50 by default; another value reads as 50 with a line in the action log |
-| sent_finish, sent_group | text | a digest of the site and the token of the stream's last successful upload (R2) |
-| sent_priority_finish, sent_priority_group | whole number | the priority the site last took for the stream (R2) |
+| sent_finish, sent_group | text | a digest of the site, the token, the device id, the point (results) and the file's path the stream's last successful upload carried (R2) |
+| sent_priority_finish, sent_priority_group | whole number | the priority that upload carried (R2) |
 
 ## Sidecars
 

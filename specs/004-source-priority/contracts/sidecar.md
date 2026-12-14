@@ -12,7 +12,8 @@ point=0
 ```
 
 - Named by `side_file` after the file it describes, beside it.
-- Written in one step on a worker thread: after the file's first write of a run (results) or on "Save group"
-  (groups), and one second after the priority, the device id, the point or a path last changed, for a file that
-  exists. Never on a crossing.
+- Written in one step by a writer thread of its own, one file at a time, with the values current when it
+  writes: at start for a file that exists; after a write of the file whose sidecar this run has not written with
+  the current values (results), or on "Save group" (groups); one second after the priority, the device id, the
+  point or a path last changed, for a file that exists. A crossing never waits for it.
 - A failure is tried again two seconds on, and said once in the action log.
