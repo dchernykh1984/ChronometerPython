@@ -76,7 +76,9 @@ def test_finish_stream_point0_uses_finish_endpoint(win, tmp_path, monkeypatch):
     (tmp_path / "results.txt").write_text("1#0 0:0:1#\n", encoding="utf-8")
     win._upload_finish_stream()
     win._start_upload.call_args.args[0]()
-    fake.assert_called_once_with("https://s", "tok", "dev", ["1#0 0:0:1#"], 1)
+    fake.assert_called_once_with(
+        "https://s", "tok", "dev", ["1#0 0:0:1#"], 1, priority=50
+    )
 
 
 def test_finish_stream_point_n_uses_remote_endpoint(win, tmp_path, monkeypatch):
@@ -88,7 +90,9 @@ def test_finish_stream_point_n_uses_remote_endpoint(win, tmp_path, monkeypatch):
     win._upload_finish_stream()
     win._start_upload.call_args.args[0]()
     # upload_remote_points(site, token, device, point_number, items, revision)
-    fake.assert_called_once_with("https://s", "tok", "dev", 3, ["1#0 0:1:0#"], 1)
+    fake.assert_called_once_with(
+        "https://s", "tok", "dev", 3, ["1#0 0:1:0#"], 1, priority=50
+    )
 
 
 def test_group_stream_uses_group_endpoint_and_bumps_revision(
@@ -101,7 +105,9 @@ def test_group_stream_uses_group_endpoint_and_bumps_revision(
     win._upload_group_stream()
     win._start_upload.call_args.args[0]()
     # revision incremented from 0
-    fake.assert_called_once_with("https://s", "tok", "dev", ["GroupA#0 0:0:5#"], 1)
+    fake.assert_called_once_with(
+        "https://s", "tok", "dev", ["GroupA#0 0:0:5#"], 1, priority=50
+    )
     assert win._http_cfg["rev_group"] == "1"
 
 
