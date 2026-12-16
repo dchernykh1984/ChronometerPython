@@ -44,18 +44,35 @@ def test_upload_finish_times(captured) -> None:
         "device_id": "dev",
         "items": ["1#0 0:0:1#"],
         "client_revision": 3,
+        "priority": 50,
     }
 
 
 def test_upload_group_times(captured) -> None:
     http_io.upload_group_times("https://s", "tok", "dev", ["G#0 0:0:1#"], 1)
     assert captured["url"] == "https://s/api/v1/group-times/"
+    assert captured["body"]["priority"] == 50
 
 
 def test_upload_remote_points_sends_point_number(captured) -> None:
     http_io.upload_remote_points("https://s", "tok", "dev", 2, ["1#0 0:1:0#"], 5)
     assert captured["url"] == "https://s/api/v1/remote-points/"
     assert captured["body"]["point_number"] == 2
+
+
+@pytest.mark.parametrize(
+    "upload",
+    [
+        lambda: http_io.upload_finish_times("https://s", "t", "d", [], 1, priority=2),
+        lambda: http_io.upload_group_times("https://s", "t", "d", [], 1, priority=2),
+        lambda: http_io.upload_remote_points(
+            "https://s", "t", "d", 3, [], 1, priority=2
+        ),
+    ],
+)
+def test_every_upload_carries_the_devices_priority(captured, upload) -> None:
+    upload()
+    assert captured["body"]["priority"] == 2
 
 
 def test_http_error_raises_valueerror(monkeypatch) -> None:
