@@ -492,6 +492,8 @@ class MainWindow(QMainWindow):
         self._spin_priority = QSpinBox()  # takes no value outside its range
         self._spin_priority.setRange(PRIORITY_RANGE.start, PRIORITY_RANGE.stop - 1)
         self._spin_priority.setValue(PRIORITY_DEFAULT)
+        # Typed 12 is 12 once the typing ends, never a moment of 1, the most trusted.
+        self._spin_priority.setKeyboardTracking(False)
         self._spin_priority.valueChanged.connect(self._on_priority_changed)
         http_layout.addWidget(self._spin_priority, 4, 2)
         self._lbl_priority_hint = QLabel(
