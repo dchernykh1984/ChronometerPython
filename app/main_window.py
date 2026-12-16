@@ -1881,12 +1881,22 @@ class MainWindow(QMainWindow):
         worker.start()
 
     def _on_uploaded(
-        self, result: object, stream: str, target: str, rev: int, priority: int
+        self,
+        result: object,
+        stream: str,
+        target: str,
+        rev: int,
+        priority: int,
+        known: str = "",
     ) -> None:
         """An upload's answer: what it carried recorded from its own values, then the
         check run again -- at once after a success, after a pause after a failure."""
         self._in_flight[stream] -= 1
         if result is _NOTHING_TO_SEND:
+            key = f"sent_priority_{stream}"
+            if known and not self._in_flight[stream] and not self._http_cfg.get(key):
+                self._http_cfg[key] = known  # nothing went: the site holds what it held
+                save_http_config(self._http_cfg)
             self._append_log(
                 f"  site: the {stream} stream waits: its file is missing, unreadable "
                 "or empty"
@@ -1930,6 +1940,7 @@ class MainWindow(QMainWindow):
         site, token, device, path, point = target
         priority = self._priority()
         last = resend.sent_of(self._http_cfg, stream)
+        known = self._http_cfg.get(f"sent_priority_{stream}", "")
         resend.upload_starts(self._http_cfg, stream, priority)  # saved just below
         rev = self._next_revision(
             "rev_group" if stream == resend.GROUP else "rev_finish"
@@ -1962,7 +1973,10 @@ class MainWindow(QMainWindow):
         here = resend.digest(*target)
         self._in_flight[stream] += 1
         self._start_upload(
-            send, lambda result: self._on_uploaded(result, stream, here, rev, priority)
+            send,
+            lambda result: self._on_uploaded(
+                result, stream, here, rev, priority, known
+            ),
         )
 
     # ------------------------------------------------------------------

@@ -216,6 +216,23 @@ def test_a_missing_or_emptied_file_is_waited_for_not_sent_empty(
     assert win._resend_retry[resend.FINISH].isActive()
 
 
+def test_a_resend_that_found_nothing_leaves_the_sites_number_known(
+    win, monkeypatch, results
+) -> None:
+    fakes = _uploads(win, monkeypatch)
+    _sent_before(win, lines=1)
+    results.unlink()  # the stick pulled out
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    assert _run_uploads(win) == [mw._NOTHING_TO_SEND]
+    assert win._http_cfg["sent_priority_finish"] == "50"  # nothing went
+    win._resend_retry[resend.FINISH].stop()
+    win._spin_priority.setValue(50)  # set back to what the site holds
+    win._on_priority_settled()
+    win._start_upload.assert_not_called()
+    fakes["upload_finish_times"].assert_not_called()
+
+
 def test_an_empty_stream_sent_on_purpose_carries_a_new_number(
     win, monkeypatch, results
 ):
