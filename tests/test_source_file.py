@@ -53,6 +53,30 @@ def test_the_writer_writes_the_latest_request(tmp_path) -> None:
     assert not list(tmp_path.glob("*.tmp"))
 
 
+def test_a_sidecar_holding_the_values_is_left_and_one_lost_is_written_again(
+    tmp_path, monkeypatch
+) -> None:
+    writes: list[Path] = []
+    real = source_file.write_in_one_step
+
+    def counted(path, content, *args, **kwargs):
+        writes.append(path)
+        real(path, content, *args, **kwargs)
+
+    monkeypatch.setattr(source_file, "write_in_one_step", counted)
+    writer = source_file.Writer(on_failure=lambda why: None)
+    target = tmp_path / "results.source.txt"
+    writer.request(target, "priority=1\n")
+    assert _until(lambda: target.exists())
+    writer.request(target, "priority=1\n")  # a crossing's wish, nothing new
+    time.sleep(0.1)
+    assert writes == [target]
+    target.unlink()  # the stick changed
+    writer.request(target, "priority=1\n")
+    assert _until(lambda: target.exists() and len(writes) == 2)
+    assert writer.close() == []
+
+
 def test_a_failed_write_is_said_once_and_tried_again(tmp_path) -> None:
     said: list[str] = []
     writer = source_file.Writer(on_failure=said.append, retry_s=0.05)

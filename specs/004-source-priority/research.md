@@ -73,10 +73,10 @@ Facts about the program are from its code on 2026-12-14 (main 6524a65).
   `specs/002-source-priorities/contracts/local-sources.md`, whose pairing of a sidecar with its file is the
   inverse of `side_file`: `finish.day1` and `finish.day1.source.txt` are a pair).
 - **When**:
-  - both sidecars at start, for a results file and a groups file that exist, and the results sidecar after a
-    write of the results file whose
-    sidecar this run has not written with the current values -- kept in memory by path, so a file chosen anew
-    mid-session gets its sidecar with its first write, and a crossing costs no read of the disk;
+  - both sidecars at start, for a results file and a groups file that exist, and the results sidecar after every
+    write of the results file: the writer thread leaves one that holds the current values as it is, so a file
+    chosen anew mid-session gets its sidecar with its first write, a stick changed or a sidecar deleted gets it back
+    with the next crossing, and a crossing costs the window no read of the disk (code review 1);
   - the groups sidecar on "Save group", by the same rule;
   - both one second after the priority, the device id, the point or a path last changed, for a file that exists,
     so a path typed letter by letter leaves no sidecar of a half-typed name.

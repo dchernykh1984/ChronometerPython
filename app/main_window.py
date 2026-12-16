@@ -175,7 +175,6 @@ class MainWindow(QMainWindow):
         self._sidecar_timer = QTimer(self)
         self._sidecar_timer.setSingleShot(True)
         self._sidecar_timer.timeout.connect(self._write_sidecars)
-        self._sidecars_asked: dict[str, str] = {}  # this run's last wish for each one
         self.sidecar_failed.connect(lambda why: self._append_log(f"  {why}"))
         self._sidecars = source_file.Writer(on_failure=self.sidecar_failed.emit)
         # Debounce finish/remote uploads: a batch save writes several lines, but we push
@@ -1835,17 +1834,14 @@ class MainWindow(QMainWindow):
         self._resend_retry[stream].start(int(pause * 1000))
 
     def _ask_sidecar(self, path: str, stream: str, exists: bool = False) -> None:
-        """The sidecar beside a file of this device's lines, asked of the writer when
-        this run has not asked it with these values; only beside a file there is."""
+        """The sidecar beside a file of this device's lines, asked of the writer, which
+        leaves one holding these values as it is; only beside a file there is."""
         if not path or not (exists or app_path(path).is_file()):
             return
         point = self._point() if stream == source_file.CROSSINGS else None
         device = self._http_cfg.get("device_id", "")
         content = source_file.text(device, self._priority(), stream, point)
-        target = app_path(sidecar_of(path))
-        if self._sidecars_asked.get(str(target)) != content:
-            self._sidecars_asked[str(target)] = content
-            self._sidecars.request(target, content)
+        self._sidecars.request(app_path(sidecar_of(path)), content)
 
     def _write_sidecars(self) -> None:
         """Both sidecars, beside the files there are."""
@@ -1910,8 +1906,8 @@ class MainWindow(QMainWindow):
     def _schedule_finish_upload(self) -> None:
         # Collapse a batch of writes into a single upload shortly after the last one.
         self._finish_upload_timer.start(400)
-        # A file chosen anew gets its sidecar with its first write; a crossing costs
-        # no read of the disk.
+        # Its sidecar at every write: a stick changed gets it back with the next
+        # crossing, and the writer, not the window, reads what is there.
         self._ask_sidecar(self._results_path(), source_file.CROSSINGS, exists=True)
 
     def _upload_finish_stream(self) -> None:
