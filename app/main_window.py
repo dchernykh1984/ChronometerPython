@@ -80,6 +80,8 @@ from app.models import (
     scale_time,
     use_clock,
 )
+from app.models import kept_path as _kept
+from app.models import same_file as _same_file
 from app.paths import app_path
 from app.results_file import (
     ACTIONS,
@@ -105,17 +107,6 @@ _NEXT_GROUP_MS = 60_000
 # A search or a blink still running after this hangs, a Bluetooth stack waiting say:
 # it is stopped, and the button is the judge's again.
 _TOOL_MS = 60_000
-
-
-def _kept(path: str) -> str:
-    """A path as the race config reads it back: stripped, with forward slashes."""
-    return path.strip().replace("\\", "/")
-
-
-def _same_file(first: str, second: str) -> bool:
-    """Two spellings of one file, as the config would read them back, case aside as
-    Windows and macOS put it aside; an empty path is no file."""
-    return bool(_kept(first)) and _kept(first).casefold() == _kept(second).casefold()
 
 
 class _Worker(QThread):
