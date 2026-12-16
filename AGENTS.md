@@ -36,6 +36,8 @@ Finder may launch a macOS app with `/` as its working directory.
 - `data/groupsList.txt` - group list plus the two file paths, positional format.
 - `data/http_config.txt` - site upload settings, `key=value`. Holds the
   competition token: never commit it, never paste its contents anywhere.
+  Written in one step around every upload, never waiting: no flush, no
+  patience with a held file, as the backups.
 - results / groups files - paths chosen in the UI, one line per record,
   `number#time#action#` and `group#time#`.
 - `temp/stc<timestamp>[_nn].txt` - backups of the action log and the slots:

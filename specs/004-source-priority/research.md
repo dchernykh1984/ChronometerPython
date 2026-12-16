@@ -6,7 +6,9 @@ Facts about the program are from its code on 2026-12-14 (main 6524a65).
 
 - **Decision**: `priority` in `data/http_config.txt`, beside `device_id` and `point_number`, 50 by default
   (`_HTTP_CONFIG_DEFAULTS` in `app/models.py`). On the window: a spin box "Priority" with the range 1-99, in the
-  site's box beside the token and the point (spec, US1), so no other value can be entered; a value read from the
+  site's box beside the token and the point (spec, US1), so no other value can be entered, a number typed taken
+  once the typing ends -- Enter, or the box losing the focus --, as the point's too, never a moment of its first
+  digit (code reviews 1 and 5); a value read from the
   file that is no whole number of 1-99 reads as 50 and is a line in the action log, saying why (FR-006):
   `load_http_config` keeps returning its dict, the value as read; `models.priority_value(cfg)` gives the number and
   the reason, and the window calls it once its log exists. A hint
