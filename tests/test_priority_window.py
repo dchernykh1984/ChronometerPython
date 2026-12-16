@@ -82,6 +82,20 @@ def test_the_priority_is_50_takes_1_to_99_and_its_hint_says_so(win) -> None:
     assert win._http_cfg["priority"] == "2"
 
 
+def test_a_typed_number_is_taken_once_typed_never_its_first_digit(win) -> None:
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    seen: list[int] = []
+    win._spin_priority.valueChanged.connect(seen.append)
+    win._spin_priority.selectAll()
+    QTest.keyClicks(win._spin_priority, "12")
+    assert seen == []  # 1 was never the priority, not even for a moment
+    QTest.keyClick(win._spin_priority, Qt.Key.Key_Return)
+    assert seen == [12]
+    assert win._http_cfg["priority"] == "12"
+
+
 def test_a_priority_the_file_holds_out_of_range_reads_50_and_the_log_says_why(
     monkeypatch, tmp_path
 ) -> None:
