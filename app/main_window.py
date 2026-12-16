@@ -484,6 +484,9 @@ class MainWindow(QMainWindow):
         http_layout.addWidget(QLabel("Point number (0 = finish):"), 3, 0, 1, 2)
         self._spin_point = QSpinBox()
         self._spin_point.setRange(0, 10000)
+        # Typed 12 is 12 once the typing ends: a moment of point 1 would send a crossing
+        # to control point 1 and name it in the sidecar.
+        self._spin_point.setKeyboardTracking(False)
         self._spin_point.valueChanged.connect(
             lambda v: self._save_http_field("point_number", str(v))
         )
