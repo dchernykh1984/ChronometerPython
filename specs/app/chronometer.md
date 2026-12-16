@@ -130,7 +130,9 @@ frozen (on macOS the folder holding the `.app`), the working directory in develo
   generated on first use; the priority is 50 unless set, and a value that is no whole number of
   1-99 reads as 50 with a line in the action log. An older version that opens the folder writes
   the file with its own keys: the priority is 50 there again, and the sidecars name the old number
-  until a newer version runs. Never committed.
+  until a newer version runs. Written in one step -- a failure midway leaves the old file -- around
+  every upload, on the window's thread and never waiting, as the backups: no flush to the disk, no
+  patience with a held file, the next save trying again. Never committed.
 - `temp/stc<unix time>.txt`: a backup after every slot action, DSQ and correction, before Empty
   all, and within 2 s of a burst of beam breaks or chip crossings, unless "Disable backup" is
   checked: the action log, `group#time#`, then each slot as `number#time#action#`; a second one in
