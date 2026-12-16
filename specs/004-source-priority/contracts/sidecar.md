@@ -19,5 +19,6 @@ point=0
   start for each file that exists, results and groups; after every write of the results file -- a sidecar that
   holds the values already is left as it is --, or on "Save group" (groups); one second after the priority, the device
   id, the point or a path last changed, for a file that exists. A crossing never waits for it.
-- A failure is tried again two seconds on, and said once in the action log. At close the pending writes get one
+- A failure on the disk is tried again two seconds on; one otherwise is not; either is said once in the action
+  log, until a write of that file succeeds. At close the pending writes get one
   last try; the close waits two seconds at most.

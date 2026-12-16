@@ -149,9 +149,10 @@ frozen (on macOS the folder holding the `.app`), the working directory in develo
     `stream=groups` (spec 004; FinishProtocolGeneratorPython's `local-sources.md`). Written by a
     thread of its own at start beside the files there are, after every write of the results file --
     a sidecar holding the values is left as it is --, on "Save group", and a second after
-    the priority, the device id, the point or a path last changed; a failed write is tried again
-    every 2 s and said once, and a close gives the pending ones a last try of 2 s at most. A
-    crossing never waits for it.
+    the priority, the device id, the point or a path last changed; a write that fails on the disk is
+    tried again every 2 s, one that fails otherwise is not, and either is said once until a write of
+    that file succeeds; a close gives the pending ones a last try of 2 s at most. A crossing never
+    waits for it.
 - `temp/results<unix time>_<n>.txt` and `temp/start<unix time>_<n>.txt`: the results file before a
   correction, the start protocol file before a download.
 - Reading tries UTF-8, then cp1251, then Latin-1, for files from the older C++ chronometer.
@@ -176,8 +177,9 @@ Only when the site URL, token and device id are all set; otherwise nothing is se
   carried another number, or one unknown since an upload carrying another started, none of its
   uploads in flight: the lines of that file as they are, with the stream's next revision. A file
   missing or unreadable waits, and so does an empty one unless the last upload was empty; a failed
-  try waits 10 s, doubling up to 5 minutes, never at once. A change of the device id or the point
-  is not sent by itself: the next mark carries it.
+  try waits 10 s, doubling up to 5 minutes, never at once. A re-send that finds nothing to send
+  leaves the number the site is known to hold as it was. A change of the device id or the point is
+  not sent by itself: the next mark carries it.
 - "Get groups" reads group names from `GET /api/v1/participants/` and replaces the list.
 - A correction in the Crossings tab uploads the whole results file as a write does.
 - "Download start protocol from the site" reads `GET /api/v1/start-list/`, the lines every device
