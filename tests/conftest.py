@@ -16,7 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
-from app import device_time, models
+from app import device_time, models, source_file
 from app import main_window as mw
 from app import sources_config as sources
 
@@ -38,6 +38,28 @@ def _no_ntp(request, monkeypatch):
         monkeypatch.setattr(device_time, "measure", lambda *a, **k: None)
     # Stamps read the system's clock again: a window set them to its device clock.
     monkeypatch.setattr(models, "_clock_ms", models._system_ms)
+
+
+class Sidecars:
+    """The sidecar writer as a window under test has it: each wish kept, no file
+    written -- a window starts by writing beside the files of its race config, which
+    are the developer's in data/."""
+
+    def __init__(self, on_failure, retry_s: float = source_file.RETRY_S) -> None:
+        self.asked: list[tuple[Path, str]] = []
+
+    def request(self, path: Path, content: str) -> None:
+        self.asked.append((path, content))
+
+    def close(self, wait_s: float = source_file.CLOSE_WAIT_S) -> list[str]:
+        return []
+
+
+@pytest.fixture(autouse=True)
+def _no_sidecars(request, monkeypatch):
+    """No window under test writes a sidecar; the writer's own tests write theirs."""
+    if not request.module.__name__.endswith("test_source_file"):
+        monkeypatch.setattr(source_file, "Writer", Sidecars)
 
 
 @pytest.fixture(scope="session", autouse=True)

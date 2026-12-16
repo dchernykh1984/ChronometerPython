@@ -8,6 +8,7 @@ import threading
 import time
 from collections import Counter
 from pathlib import Path
+from typing import cast
 
 from PySide6.QtCore import QProcess, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QIcon
@@ -35,7 +36,8 @@ from PySide6.QtWidgets import (
 )
 
 from app import connector_protocol as cp
-from app import device_time
+from app import device_time, source_file
+from app import priority_resend as resend
 from app.chip_report import chip_report
 from app.chips import (
     ChipMap,
@@ -54,6 +56,7 @@ from app.connectors import BOARDS, connectors_for, find, runs_itself
 from app.connectors.boards import many as board_picks
 from app.connectors.boards import scan as board_scan
 from app.device_files import side_file
+from app.device_files import source_file as sidecar_of
 from app.http_io import (
     fetch_groups,
     fetch_start_list,
@@ -62,6 +65,8 @@ from app.http_io import (
     upload_remote_points,
 )
 from app.models import (
+    PRIORITY_DEFAULT,
+    PRIORITY_RANGE,
     append_line,
     append_to_finish_file,
     append_to_group_file,
@@ -72,6 +77,7 @@ from app.models import (
     load_config,
     load_http_config,
     parse_time,
+    priority_value,
     read_file_lines,
     record_field,
     save_backup,
@@ -83,6 +89,7 @@ from app.models import (
 from app.models import kept_path as _kept
 from app.models import same_file as _same_file
 from app.paths import app_path
+from app.priority_resend import Sent
 from app.results_file import (
     ACTIONS,
     crossing_key,
@@ -109,6 +116,10 @@ _NEXT_GROUP_MS = 60_000
 _TOOL_MS = 60_000
 
 
+# A re-send's worker found nothing to send: its file missing, unreadable or empty.
+_NOTHING_TO_SEND = object()
+
+
 class _Worker(QThread):
     """Runs one site request off the UI thread, so a slow network never blocks timing.
 
@@ -131,6 +142,9 @@ class _Worker(QThread):
 
 
 class MainWindow(QMainWindow):
+    # A sidecar that could not be written, said from the writer's thread.
+    sidecar_failed = Signal(str)
+
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Chronometer")
@@ -143,6 +157,27 @@ class MainWindow(QMainWindow):
         self._http_cfg: dict[str, str] = load_http_config()
         self._upload_workers: list[_Worker] = []
         self._fetches: list[_Worker] = []  # downloads asked of the site, answer to come
+        # The device's priority (spec 004): a change is sent by itself once it has
+        # settled, a failed try again after a growing pause, and the sidecars beside
+        # the files written a second after the last change, by a thread of their own.
+        self._filling_http = False  # filling the fields at start fires their signals
+        self._in_flight = dict.fromkeys(resend.STREAMS, 0)
+        self._resend_pause: dict[str, float | None] = dict.fromkeys(resend.STREAMS)
+        self._resend_timer = QTimer(self)
+        self._resend_timer.setSingleShot(True)
+        self._resend_timer.timeout.connect(self._on_priority_settled)
+        self._resend_retry: dict[str, QTimer] = {}
+        for stream in resend.STREAMS:
+            retry = QTimer(self)
+            retry.setSingleShot(True)
+            retry.timeout.connect(lambda s=stream: self._check_resend(s))
+            self._resend_retry[stream] = retry
+        self._sidecar_timer = QTimer(self)
+        self._sidecar_timer.setSingleShot(True)
+        self._sidecar_timer.timeout.connect(self._write_sidecars)
+        self._sidecars_asked: dict[str, str] = {}  # this run's last wish for each one
+        self.sidecar_failed.connect(lambda why: self._append_log(f"  {why}"))
+        self._sidecars = source_file.Writer(on_failure=self.sidecar_failed.emit)
         # Debounce finish/remote uploads: a batch save writes several lines, but we push
         # the resulting file snapshot once, shortly after the last write.
         self._finish_upload_timer = QTimer(self)
@@ -186,6 +221,12 @@ class MainWindow(QMainWindow):
         self._race_groups: list[str] = []
         self._load_config(self._config_path)
         self._apply_http_config_to_ui()
+        why = priority_value(self._http_cfg)[1]
+        if why:
+            self._append_log(f"  {why}")
+        self._write_sidecars()  # beside the files there are
+        for stream in resend.STREAMS:  # changed while the site could not be reached
+            self._check_resend(stream)
         if self._results_path():
             self._timing()  # replays reads a crash left, retries waiting crossings
         self._start_timer()
@@ -378,7 +419,10 @@ class MainWindow(QMainWindow):
         file_layout.addWidget(QLabel("Results:"), 0, 0)
         self._edit_results_file = QLineEdit()
         self._edit_results_file.textChanged.connect(
-            lambda _text: self._crossings_timer.start()
+            lambda _text: (
+                self._crossings_timer.start(),
+                self._sidecar_timer.start(1000),
+            )
         )
         file_layout.addWidget(self._edit_results_file, 0, 1)
         btn_results = QPushButton("...")
@@ -387,6 +431,9 @@ class MainWindow(QMainWindow):
         file_layout.addWidget(btn_results, 0, 2)
         file_layout.addWidget(QLabel("Groups:"), 1, 0)
         self._edit_groups_file = QLineEdit()
+        self._edit_groups_file.textChanged.connect(
+            lambda _text: self._sidecar_timer.start(1000)
+        )
         file_layout.addWidget(self._edit_groups_file, 1, 1)
         btn_groups = QPushButton("...")
         btn_groups.setFixedWidth(30)
@@ -442,12 +489,25 @@ class MainWindow(QMainWindow):
             lambda v: self._save_http_field("point_number", str(v))
         )
         http_layout.addWidget(self._spin_point, 3, 2)
+        http_layout.addWidget(QLabel("Priority (1-99):"), 4, 0, 1, 2)
+        self._spin_priority = QSpinBox()  # takes no value outside its range
+        self._spin_priority.setRange(PRIORITY_RANGE.start, PRIORITY_RANGE.stop - 1)
+        self._spin_priority.setValue(PRIORITY_DEFAULT)
+        self._spin_priority.valueChanged.connect(self._on_priority_changed)
+        http_layout.addWidget(self._spin_priority, 4, 2)
+        self._lbl_priority_hint = QLabel(
+            "Priority 1-99: a smaller number is trusted more, and the same number on "
+            "every device changes nothing. The priority and the point name this "
+            "device in its files too, for a meeting run without the site."
+        )
+        self._lbl_priority_hint.setWordWrap(True)
+        http_layout.addWidget(self._lbl_priority_hint, 5, 0, 1, 3)
         self._btn_get_groups = QPushButton("Get groups")
         self._btn_get_groups.clicked.connect(self._on_get_groups)
-        http_layout.addWidget(self._btn_get_groups, 4, 0, 1, 3)
+        http_layout.addWidget(self._btn_get_groups, 6, 0, 1, 3)
         self._lbl_groups_state = QLabel()
         self._lbl_groups_state.setWordWrap(True)
-        http_layout.addWidget(self._lbl_groups_state, 5, 0, 1, 3)
+        http_layout.addWidget(self._lbl_groups_state, 7, 0, 1, 3)
         right.addWidget(http_box)
 
         root.addLayout(right)
@@ -1705,17 +1765,92 @@ class MainWindow(QMainWindow):
         self._log.scrollToBottom()
 
     def _apply_http_config_to_ui(self) -> None:
-        self._edit_site_url.setText(self._http_cfg.get("site_url", ""))
-        self._edit_token.setText(self._http_cfg.get("token", ""))
-        self._edit_device_id.setText(self._http_cfg.get("device_id", ""))
+        self._filling_http = True  # what the fields fire now is no change of the judge
         try:
-            self._spin_point.setValue(int(self._http_cfg.get("point_number", "0")))
-        except ValueError:
-            self._spin_point.setValue(0)
+            self._edit_site_url.setText(self._http_cfg.get("site_url", ""))
+            self._edit_token.setText(self._http_cfg.get("token", ""))
+            self._edit_device_id.setText(self._http_cfg.get("device_id", ""))
+            self._spin_point.setValue(self._point())
+            self._spin_priority.setValue(self._priority())
+        finally:
+            self._filling_http = False
 
     def _save_http_field(self, key: str, value: str) -> None:
         self._http_cfg[key] = value.strip()
         self._http_save_timer.start(500)
+        if key in ("device_id", "point_number", "priority") and not self._filling_http:
+            self._sidecar_timer.start(1000)  # they name the device in its sidecars
+
+    def _point(self) -> int:
+        try:
+            return int(self._http_cfg.get("point_number", "0"))
+        except ValueError:
+            return 0
+
+    def _priority(self) -> int:
+        return priority_value(self._http_cfg)[0]
+
+    def _on_priority_changed(self, value: int) -> None:
+        self._save_http_field("priority", str(value))
+        if not self._filling_http:
+            self._resend_timer.start(resend.SETTLE_MS)  # once the arrow is let go
+
+    def _on_priority_settled(self) -> None:
+        """The number stopped changing: each stream that carried another goes again,
+        the pauses of earlier tries forgotten."""
+        for stream in resend.STREAMS:
+            self._resend_pause[stream] = None
+            self._resend_retry[stream].stop()
+            self._check_resend(stream)
+
+    def _site_target(self, stream: str) -> tuple[str, str, str, str, int | None] | None:
+        """Where the stream goes now: the site, the token, the device id, its file and,
+        for the results stream, the point; None while the site is not set up."""
+        site, token, device = (
+            self._http_cfg.get(key, "") for key in ("site_url", "token", "device_id")
+        )
+        if not site or not token or not device:
+            return None
+        if stream == resend.GROUP:
+            return site, token, device, self._groups_path(), None
+        return site, token, device, self._results_path(), self._point()
+
+    def _check_resend(self, stream: str) -> None:
+        """Send the stream again when the number its last upload carried is not the
+        current one: to that upload's target only, none of its uploads in flight."""
+        target = None if self._filling_http else self._site_target(stream)
+        if target is None:
+            return
+        here = resend.digest(*target)
+        busy = self._in_flight[stream] > 0
+        if resend.wants_resend(self._http_cfg, stream, here, self._priority(), busy):
+            self._resend_retry[stream].stop()
+            self._upload_stream(stream, again=True)
+
+    def _arm_resend(self, stream: str) -> None:
+        """A try that failed: the check runs again after a growing pause, never at
+        once, so a laptop off the network does not loop."""
+        pause = resend.next_pause(self._resend_pause[stream])
+        self._resend_pause[stream] = pause
+        self._resend_retry[stream].start(int(pause * 1000))
+
+    def _ask_sidecar(self, path: str, stream: str, exists: bool = False) -> None:
+        """The sidecar beside a file of this device's lines, asked of the writer when
+        this run has not asked it with these values; only beside a file there is."""
+        if not path or not (exists or app_path(path).is_file()):
+            return
+        point = self._point() if stream == source_file.CROSSINGS else None
+        device = self._http_cfg.get("device_id", "")
+        content = source_file.text(device, self._priority(), stream, point)
+        target = app_path(sidecar_of(path))
+        if self._sidecars_asked.get(str(target)) != content:
+            self._sidecars_asked[str(target)] = content
+            self._sidecars.request(target, content)
+
+    def _write_sidecars(self) -> None:
+        """Both sidecars, beside the files there are."""
+        self._ask_sidecar(self._results_path(), source_file.CROSSINGS)
+        self._ask_sidecar(self._groups_path(), source_file.GROUPS)
 
     def _flush_http_config(self) -> None:
         save_http_config(self._http_cfg)
@@ -1735,9 +1870,10 @@ class MainWindow(QMainWindow):
         save_http_config(self._http_cfg)
         return rev
 
-    def _start_upload(self, func, *args) -> None:
-        worker = _Worker(func, *args)
-        worker.done.connect(self._on_uploaded)
+    def _start_upload(self, func, on_done=None) -> None:
+        worker = _Worker(func)
+        if on_done is not None:
+            worker.done.connect(on_done)
         worker.finished.connect(
             lambda w=worker: (
                 self._upload_workers.remove(w) if w in self._upload_workers else None
@@ -1746,53 +1882,89 @@ class MainWindow(QMainWindow):
         self._upload_workers.append(worker)
         worker.start()
 
-    def _on_uploaded(self, result: object) -> None:
+    def _on_uploaded(
+        self, result: object, stream: str, target: str, rev: int, priority: int
+    ) -> None:
+        """An upload's answer: what it carried recorded from its own values, then the
+        check run again -- at once after a success, after a pause after a failure."""
+        self._in_flight[stream] -= 1
+        if result is _NOTHING_TO_SEND:
+            self._append_log(
+                f"  site: the {stream} stream waits: its file is missing, unreadable "
+                "or empty"
+            )
+            self._arm_resend(stream)
+            return
         if isinstance(result, Exception):
             self._append_log(f"  site upload error: {result}")
-        else:
-            self._append_log(f"  site: uploaded {result} item(s)")
+            self._arm_resend(stream)
+            return
+        stored, lines = cast("tuple[int, int]", result)
+        self._append_log(f"  site: uploaded {stored} item(s), priority {priority}")
+        done = Sent(target, rev, lines)
+        if resend.upload_succeeded(self._http_cfg, stream, done, priority):
+            save_http_config(self._http_cfg)
+        self._resend_pause[stream] = None
+        self._check_resend(stream)  # a number changed while this was in flight
 
     def _schedule_finish_upload(self) -> None:
         # Collapse a batch of writes into a single upload shortly after the last one.
         self._finish_upload_timer.start(400)
+        # A file chosen anew gets its sidecar with its first write; a crossing costs
+        # no read of the disk.
+        self._ask_sidecar(self._results_path(), source_file.CROSSINGS, exists=True)
 
     def _upload_finish_stream(self) -> None:
         """Push results-file snapshot: point 0 -> finish endpoint, else remote point."""
-        site = self._http_cfg.get("site_url", "")
-        token = self._http_cfg.get("token", "")
-        device = self._http_cfg.get("device_id", "")
-        if not site or not token or not device:
-            return
-        path = self._results_path()
-        rev = self._next_revision("rev_finish")
-        try:
-            point = int(self._http_cfg.get("point_number", "0"))
-        except ValueError:
-            point = 0
-        if point == 0:
-            self._start_upload(
-                lambda: upload_finish_times(
-                    site, token, device, read_file_lines(path), rev
-                )
-            )
-        else:
-            self._start_upload(
-                lambda: upload_remote_points(
-                    site, token, device, point, read_file_lines(path), rev
-                )
-            )
+        self._upload_stream(resend.FINISH)
 
     def _upload_group_stream(self) -> None:
         """Push the current groups-file snapshot to the group-times endpoint."""
-        site = self._http_cfg.get("site_url", "")
-        token = self._http_cfg.get("token", "")
-        device = self._http_cfg.get("device_id", "")
-        if not site or not token or not device:
+        self._upload_stream(resend.GROUP)
+
+    def _upload_stream(self, stream: str, again: bool = False) -> None:
+        """Push the stream's file with the device's priority, read in the worker. Sent
+        ``again`` for a priority changed, the lines its last upload read go, and nothing
+        when that file is missing, unreadable or empty (spec 004, research R2)."""
+        target = self._site_target(stream)
+        if target is None:
             return
-        path = self._groups_path()
-        rev = self._next_revision("rev_group")
+        site, token, device, path, point = target
+        priority = self._priority()
+        last = resend.sent_of(self._http_cfg, stream)
+        resend.upload_starts(self._http_cfg, stream, priority)  # saved just below
+        rev = self._next_revision(
+            "rev_group" if stream == resend.GROUP else "rev_finish"
+        )
+
+        def send() -> object:
+            if not again:
+                lines = read_file_lines(path)
+            elif last is None:  # never: a re-send follows a success
+                return _NOTHING_TO_SEND
+            else:
+                found = resend.lines_to_send(resend.file_lines(path), last)
+                if found is None:
+                    return _NOTHING_TO_SEND
+                lines = found
+            if stream == resend.GROUP:
+                stored = upload_group_times(
+                    site, token, device, lines, rev, priority=priority
+                )
+            elif point == 0:
+                stored = upload_finish_times(
+                    site, token, device, lines, rev, priority=priority
+                )
+            else:
+                stored = upload_remote_points(
+                    site, token, device, point or 0, lines, rev, priority=priority
+                )
+            return stored, len(lines)
+
+        here = resend.digest(*target)
+        self._in_flight[stream] += 1
         self._start_upload(
-            lambda: upload_group_times(site, token, device, read_file_lines(path), rev)
+            send, lambda result: self._on_uploaded(result, stream, here, rev, priority)
         )
 
     # ------------------------------------------------------------------
@@ -1977,6 +2149,7 @@ class MainWindow(QMainWindow):
         self._group_armed = True  # the next break is the next group's start
         self._minute_before_typing = None  # the typed start is saved: no taking it back
         self._upload_group_stream()
+        self._ask_sidecar(self._groups_path(), source_file.GROUPS, exists=True)
         # By its name: an editable combo's index does not follow the text typed in it.
         self._combo_group.removeItem(self._combo_group.findText(group))
         self._combo_group.setCurrentText("")
@@ -2224,9 +2397,17 @@ class MainWindow(QMainWindow):
             if self._backup_timer.isActive() or self._backup_retry_timer.isActive():
                 self._save_backup_if_enabled()
             self._finish_upload_timer.stop()
+            self._resend_timer.stop()  # a number not sent yet goes at the next start
+            for retry in self._resend_retry.values():
+                retry.stop()
             if self._http_save_timer.isActive():
                 self._http_save_timer.stop()
                 save_http_config(self._http_cfg)
+            if self._sidecar_timer.isActive():  # the second's wait, flushed
+                self._sidecar_timer.stop()
+                self._write_sidecars()
+            for why in self._sidecars.close():  # two seconds at most
+                self._append_log(f"  a sidecar was not written: {why}")
             # Never accept the close while an upload QThread runs: destroying a running
             # QThread aborts the app. Wait until each finishes -- uploads are bounded by
             # the 10s urlopen timeout, so this cannot hang indefinitely.

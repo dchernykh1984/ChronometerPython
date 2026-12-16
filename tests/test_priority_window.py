@@ -1,0 +1,321 @@
+"""The device's priority in the window (spec 004): its field, the uploads carrying it,
+a change sent again by itself, and the sidecars beside the files.
+
+The uploads run their worker's function in the test, as test_auto_upload does: no
+network, no thread.
+"""
+
+from __future__ import annotations
+
+from unittest.mock import Mock
+
+import pytest
+
+from app import main_window as mw
+from app import priority_resend as resend
+from app import sources_config as sources
+from app.models import save_config
+from app.priority_resend import Sent
+
+
+def _target(win, stream=resend.FINISH) -> str:
+    return resend.digest(*win._site_target(stream))
+
+
+def _sent_before(win, stream=resend.FINISH, priority=50, lines=1) -> None:
+    """The stream went to the site with this priority earlier, from this target."""
+    resend.upload_succeeded(
+        win._http_cfg, stream, Sent(_target(win, stream), 1, lines), priority
+    )
+
+
+def _uploads(win, monkeypatch) -> dict[str, Mock]:
+    win._start_upload = Mock()
+    fakes = {
+        name: Mock(return_value=1) for name in mw.__dict__ if name.startswith("upload_")
+    }
+    for name, fake in fakes.items():
+        monkeypatch.setattr(mw, name, fake)
+    return fakes
+
+
+def _run_uploads(win) -> list[object]:
+    """Each upload asked so far, its worker's function run as the worker runs it and
+    its answer handed back; uploads the answers ask are left for the next call."""
+    calls = list(win._start_upload.call_args_list)
+    win._start_upload.reset_mock()
+    answers = []
+    for call in calls:
+        func, on_done = call.args
+        try:
+            answer = func()
+        except Exception as exc:  # as _Worker.run hands it back
+            answer = exc
+        on_done(answer)
+        answers.append(answer)
+    return answers
+
+
+@pytest.fixture(autouse=True)
+def _asked_afresh(win):
+    """The sidecars the window asked at start, beside its race config's files in the
+    developer's data/, are not what these tests look at."""
+    win._sidecars.asked.clear()
+
+
+@pytest.fixture
+def results(tmp_path):
+    path = tmp_path / "results.txt"
+    path.write_text("7#0 10:0:1.000#finish#\n", encoding="utf-8")
+    return path
+
+
+# -- the setting ------------------------------------------------------------------
+
+
+def test_the_priority_is_50_takes_1_to_99_and_its_hint_says_so(win) -> None:
+    assert win._spin_priority.value() == 50
+    assert (win._spin_priority.minimum(), win._spin_priority.maximum()) == (1, 99)
+    assert "1-99" in win._lbl_priority_hint.text()
+    assert "smaller number is trusted more" in win._lbl_priority_hint.text()
+    win._spin_priority.setValue(2)
+    assert win._http_cfg["priority"] == "2"
+
+
+def test_a_priority_the_file_holds_out_of_range_reads_50_and_the_log_says_why(
+    monkeypatch, tmp_path
+) -> None:
+    cfg = {"site_url": "", "token": "", "device_id": "dev", "priority": "0"}
+    monkeypatch.setattr(mw, "load_http_config", lambda *a, **k: dict(cfg))
+    monkeypatch.setattr(mw, "save_http_config", lambda *a, **k: True)
+    monkeypatch.setattr(mw, "load_sources", lambda *a, **k: dict(sources.DEFAULTS))
+    monkeypatch.setattr(mw, "_CONFIG_PATH", str(tmp_path / "groupsList.txt"))
+    window = mw.MainWindow()
+    try:
+        assert window._spin_priority.value() == 50
+        logged = [window._log.item(i).text() for i in range(window._log.count())]
+        assert any("no whole number from 1 to 99" in line for line in logged)
+    finally:
+        window.deleteLater()
+
+
+# -- the uploads ------------------------------------------------------------------
+
+
+def test_an_upload_carries_the_priority_set(win, monkeypatch, results) -> None:
+    fakes = _uploads(win, monkeypatch)
+    win._spin_priority.setValue(2)
+    win._upload_finish_stream()
+    _run_uploads(win)
+    assert fakes["upload_finish_times"].call_args.kwargs == {"priority": 2}
+    assert win._http_cfg["sent_priority_finish"] == "2"
+
+
+def test_a_change_is_sent_once_it_settles_with_the_lines_of_the_file(
+    win, monkeypatch, results
+) -> None:
+    fakes = _uploads(win, monkeypatch)
+    _sent_before(win)
+    for value in range(49, 0, -1):  # the arrow held from 50 to 1
+        win._spin_priority.setValue(value)
+    assert win._resend_timer.isActive()
+    win._start_upload.assert_not_called()
+    win._resend_timer.stop()
+    win._on_priority_settled()
+    assert win._start_upload.call_count == 1  # the groups stream never went
+    _run_uploads(win)
+    finish = fakes["upload_finish_times"]
+    assert finish.call_args.args[3] == ["7#0 10:0:1.000#finish#"]
+    assert finish.call_args.args[4] == 1  # its next revision
+    assert finish.call_args.kwargs == {"priority": 1}
+    assert win._http_cfg["sent_priority_finish"] == "1"
+
+
+def test_a_change_of_the_point_or_the_device_sends_nothing_by_itself(
+    win, monkeypatch, results
+) -> None:
+    _uploads(win, monkeypatch)
+    _sent_before(win)
+    for point in (1, 2, 3):
+        win._spin_point.setValue(point)
+    win._edit_device_id.setText("another")
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    win._start_upload.assert_not_called()  # another target: the next mark carries it
+
+
+def test_a_stream_last_sent_elsewhere_is_not_sent_again(win, monkeypatch, results):
+    _uploads(win, monkeypatch)
+    _sent_before(win)
+    win._edit_token.setText("next-week")
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    win._start_upload.assert_not_called()
+
+
+def test_a_change_while_an_upload_is_in_flight_goes_after_its_answer(
+    win, monkeypatch, results
+) -> None:
+    fakes = _uploads(win, monkeypatch)
+    win._upload_finish_stream()  # carrying 50, its answer not come yet
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    assert win._start_upload.call_count == 1  # only the one in flight
+    _run_uploads(win)  # its answer records 50, and the check sends 2
+    assert win._start_upload.call_count == 1
+    _run_uploads(win)
+    assert fakes["upload_finish_times"].call_args.kwargs == {"priority": 2}
+    assert win._http_cfg["sent_priority_finish"] == "2"
+
+
+def test_a_failed_resend_waits_a_growing_pause_and_never_loops(
+    win, monkeypatch, results
+) -> None:
+    fakes = _uploads(win, monkeypatch)
+    _sent_before(win)
+    fakes["upload_finish_times"].side_effect = ValueError("Connection error: down")
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    _run_uploads(win)
+    retry = win._resend_retry[resend.FINISH]
+    assert retry.isActive()
+    assert retry.interval() == 10_000
+    win._start_upload.assert_not_called()  # no send at once after a failure
+    retry.stop()
+    win._check_resend(resend.FINISH)  # the pause is over
+    _run_uploads(win)
+    assert win._resend_retry[resend.FINISH].interval() == 20_000
+    assert win._http_cfg["sent_priority_finish"] == ""  # unknown: still to be sent
+
+
+def test_a_missing_or_emptied_file_is_waited_for_not_sent_empty(
+    win, monkeypatch, results
+) -> None:
+    fakes = _uploads(win, monkeypatch)
+    _sent_before(win, lines=1)
+    results.write_text("", encoding="utf-8")
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    answers = _run_uploads(win)
+    assert answers == [mw._NOTHING_TO_SEND]
+    fakes["upload_finish_times"].assert_not_called()
+    assert win._resend_retry[resend.FINISH].isActive()
+
+
+def test_an_empty_stream_sent_on_purpose_carries_a_new_number(
+    win, monkeypatch, results
+):
+    fakes = _uploads(win, monkeypatch)
+    results.write_text("", encoding="utf-8")
+    _sent_before(win, lines=0)  # every crossing deleted on purpose and sent
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    _run_uploads(win)
+    assert fakes["upload_finish_times"].call_args.args[3] == []
+    assert fakes["upload_finish_times"].call_args.kwargs == {"priority": 2}
+
+
+def test_a_number_changed_before_a_restart_is_sent_at_start(
+    monkeypatch, tmp_path, results
+) -> None:
+    config = tmp_path / "groupsList.txt"
+    save_config(str(config), [], str(results), str(tmp_path / "groups.txt"))
+    cfg = {"site_url": "https://s", "token": "tok", "device_id": "dev", "priority": "2"}
+    target = resend.digest("https://s", "tok", "dev", str(results), 0)
+    resend.upload_succeeded(cfg, resend.FINISH, Sent(target, 4, 1), 50)
+    monkeypatch.setattr(mw, "load_http_config", lambda *a, **k: dict(cfg))
+    monkeypatch.setattr(mw, "save_http_config", lambda *a, **k: True)
+    monkeypatch.setattr(mw, "load_sources", lambda *a, **k: dict(sources.DEFAULTS))
+    monkeypatch.setattr(mw, "_CONFIG_PATH", str(config))
+    started: list[tuple] = []
+    monkeypatch.setattr(
+        mw.MainWindow, "_start_upload", lambda self, *a: started.append(a)
+    )
+    window = mw.MainWindow()
+    try:
+        assert len(started) == 1  # the finish stream, again with 2
+    finally:
+        window._sidecar_timer.stop()
+        window.deleteLater()
+
+
+# -- the sidecars -------------------------------------------------------------------
+
+
+def test_the_sidecars_name_the_device_beside_the_files_there_are(
+    win, tmp_path, results
+) -> None:
+    (tmp_path / "groups.txt").write_text("A#0 10:0:0#\n", encoding="utf-8")
+    win._write_sidecars()
+    asked = dict(win._sidecars.asked)
+    assert asked[tmp_path / "results.source.txt"] == (
+        "device_id=dev\npriority=50\nstream=crossings\npoint=0\n"
+    )
+    assert asked[tmp_path / "groups.source.txt"] == (
+        "device_id=dev\npriority=50\nstream=groups\n"
+    )
+
+
+def test_no_sidecar_beside_a_file_not_there(win) -> None:
+    win._write_sidecars()
+    assert win._sidecars.asked == []
+
+
+def test_a_change_writes_the_sidecar_a_second_on_with_the_last_values(
+    win, results
+) -> None:
+    win._write_sidecars()
+    win._spin_priority.setValue(3)
+    win._spin_priority.setValue(4)
+    assert win._sidecar_timer.isActive()
+    win._sidecar_timer.stop()
+    win._write_sidecars()
+    win._write_sidecars()  # nothing new: asked once
+    contents = [content for _path, content in win._sidecars.asked]
+    assert contents == [
+        "device_id=dev\npriority=50\nstream=crossings\npoint=0\n",
+        "device_id=dev\npriority=4\nstream=crossings\npoint=0\n",
+    ]
+
+
+def test_a_new_results_file_gets_its_sidecar_with_its_first_write(
+    win, tmp_path
+) -> None:
+    win._finish_upload_timer.stop()
+    other = tmp_path / "day2.txt"
+    win._edit_results_file.setText(str(other))
+    win._sidecar_timer.stop()
+    win._number_edits[0].setText("12")
+    win._time_edits[0].setText("0 0:0:1#finish")
+    win._on_save(0)
+    assert [path for path, _ in win._sidecars.asked] == [tmp_path / "day2.source.txt"]
+
+
+def test_save_group_writes_the_groups_sidecar(win, tmp_path) -> None:
+    win._start_upload = Mock()
+    win._combo_group.setCurrentText("GroupA")
+    win._edit_group_time.setText("0 10:0:0")
+    win._on_save_group()
+    assert (tmp_path / "groups.source.txt") in [path for path, _ in win._sidecars.asked]
+
+
+def test_a_close_writes_a_waiting_sidecar_and_closes_the_writer(
+    win, monkeypatch, results
+) -> None:
+    monkeypatch.setattr(
+        mw.QMessageBox, "question", lambda *a, **k: mw.QMessageBox.StandardButton.Yes
+    )
+    closed: list[bool] = []
+
+    def close(*args, **kwargs) -> list[str]:
+        closed.append(True)
+        return ["x: down"]
+
+    win._sidecars.close = close
+    win._spin_priority.setValue(5)
+    event = Mock()
+    win.closeEvent(event)
+    assert win._sidecars.asked[-1][1].startswith("device_id=dev\npriority=5\n")
+    assert closed == [True]
+    logged = [win._log.item(i).text() for i in range(win._log.count())]
+    assert any("a sidecar was not written: x: down" in line for line in logged)

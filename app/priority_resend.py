@@ -17,7 +17,8 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 
-from app.models import kept_path
+from app.models import kept_path, read_file_lines
+from app.paths import app_path
 
 FINISH = "finish"
 GROUP = "group"
@@ -94,6 +95,17 @@ def wants_resend(
     if in_flight or last is None or last.digest != target:
         return False
     return cfg.get(f"sent_priority_{stream}", "") != str(priority)
+
+
+def file_lines(path: str) -> list[str] | None:
+    """The file's lines as an upload reads them; None when it is missing or cannot be
+    read -- a stick pulled out -- so a re-send waits instead of emptying the stream."""
+    if not path or not app_path(path).is_file():
+        return None
+    try:
+        return read_file_lines(path)
+    except OSError:
+        return None
 
 
 def lines_to_send(lines: list[str] | None, last: Sent) -> list[str] | None:
