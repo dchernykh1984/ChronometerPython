@@ -5,6 +5,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from app.models import (
     append_to_finish_file,
     append_to_group_file,
@@ -365,6 +367,32 @@ class TestHttpConfig:
         assert got["token"] == "t"
         assert got["point_number"] == "2"
         assert got["rev_finish"] == "7"
+
+    def test_a_new_folder_reads_priority_50_and_keeps_one_set(self, tmp_path) -> None:
+        from app.models import load_http_config, priority_value, save_http_config
+
+        p = tmp_path / "http.txt"
+        cfg = load_http_config(str(p))
+        assert priority_value(cfg) == (50, "")
+        cfg["priority"] = "2"
+        save_http_config(cfg, str(p))
+        assert priority_value(load_http_config(str(p))) == (2, "")
+
+    @pytest.mark.parametrize("text", ["0", "100", "abc", "", "2.5", "\u0663", "-1"])
+    def test_a_priority_out_of_1_to_99_reads_as_50_and_says_why(self, text) -> None:
+        from app.models import priority_value
+
+        number, why = priority_value({"priority": text})
+        assert number == 50
+        assert "no whole number from 1 to 99" in why
+
+    def test_an_old_file_without_the_priority_reads_50_quietly(self, tmp_path) -> None:
+        from app.models import load_http_config, priority_value
+
+        p = tmp_path / "http.txt"
+        p.write_text("device_id=abc\n", encoding="utf-8")
+        assert priority_value(load_http_config(str(p))) == (50, "")
+        assert priority_value({}) == (50, "")
 
     def test_ignores_unknown_keys(self, tmp_path) -> None:
         from app.models import load_http_config

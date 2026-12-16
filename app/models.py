@@ -14,14 +14,40 @@ from app.paths import app_path
 # ``device_id`` is the stable per-machine id (generated once); ``rev_finish`` and
 # ``rev_group`` are the per-stream counters the server uses to reject a stale overwrite.
 HTTP_CONFIG_PATH = str(app_path("data", "http_config.txt"))
+# How far this device is trusted among an event's timing sources (spec 004): a smaller
+# number the more, the same default in every timing program, so equal numbers change
+# nothing.
+PRIORITY_DEFAULT = 50
+PRIORITY_RANGE = range(1, 100)
 _HTTP_CONFIG_DEFAULTS: dict[str, str] = {
     "site_url": "",
     "token": "",
     "device_id": "",
     "point_number": "0",
+    "priority": str(PRIORITY_DEFAULT),
     "rev_finish": "0",
     "rev_group": "0",
+    # What each stream's last successful upload carried (spec 004, research R2): its
+    # target's digest with its revision and line count, and its priority -- empty
+    # while unknown.
+    "sent_finish": "",
+    "sent_group": "",
+    "sent_priority_finish": "",
+    "sent_priority_group": "",
 }
+
+
+def priority_value(cfg: dict[str, str]) -> tuple[int, str]:
+    """This device's priority, and why the default stands in for one read that is no
+    whole number of 1-99 ("" when none does): the file keeps what it holds, the window
+    says why (FR-006)."""
+    text = cfg.get("priority", str(PRIORITY_DEFAULT)).strip()
+    if text.isascii() and text.isdigit() and int(text) in PRIORITY_RANGE:
+        return int(text), ""
+    return PRIORITY_DEFAULT, (
+        f"the priority {text!r} in http_config.txt is no whole number from 1 to 99: "
+        f"{PRIORITY_DEFAULT} is used"
+    )
 
 
 def load_http_config(path: str = HTTP_CONFIG_PATH) -> dict[str, str]:
