@@ -75,12 +75,18 @@ def load_http_config(path: str = HTTP_CONFIG_PATH) -> dict[str, str]:
 
 
 def save_http_config(cfg: dict[str, str], path: str = HTTP_CONFIG_PATH) -> bool:
-    """Persist the HTTP config (only the known keys, as key=value lines)."""
+    """Persist the HTTP config (only the known keys, as key=value lines), in one step:
+    a crash or a failure midway leaves the old file -- its device id and token -- not
+    a half-written one. It is written around every upload."""
+    from app.results_file import write_in_one_step  # it reads models: imported here
+
     try:
+        text = "".join(
+            f"{key}={cfg.get(key, default)}\n"
+            for key, default in _HTTP_CONFIG_DEFAULTS.items()
+        )
         app_path(path).parent.mkdir(parents=True, exist_ok=True)
-        with app_path(path).open("w", encoding="utf-8") as f:
-            for key in _HTTP_CONFIG_DEFAULTS:
-                f.write(f"{key}={cfg.get(key, _HTTP_CONFIG_DEFAULTS[key])}\n")
+        write_in_one_step(app_path(path), text)
         return True
     except OSError:
         return False
