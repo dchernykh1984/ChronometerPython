@@ -108,6 +108,9 @@ def test_a_write_failing_otherwise_is_said_and_the_writer_goes_on(
     writer.request(tmp_path / "a.source.txt", "priority=7\n")
     assert _until(lambda: len(said) == 1)
     assert "a.source.txt could not be written (embedded null byte)" in said[0]
+    writer.request(tmp_path / "a.source.txt", "priority=7\n")  # the next crossing
+    time.sleep(0.1)
+    assert len(said) == 1  # said once, not at every crossing
     writer.request(tmp_path / "b.source.txt", "priority=7\n")
     assert _until(lambda: (tmp_path / "b.source.txt").exists())
     assert writer.close() == []
