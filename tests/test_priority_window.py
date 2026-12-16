@@ -96,6 +96,20 @@ def test_a_typed_number_is_taken_once_typed_never_its_first_digit(win) -> None:
     assert win._http_cfg["priority"] == "12"
 
 
+def test_a_typed_point_is_taken_once_typed_never_its_first_digit(win) -> None:
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    seen: list[int] = []
+    win._spin_point.valueChanged.connect(seen.append)
+    win._spin_point.selectAll()
+    QTest.keyClicks(win._spin_point, "12")
+    assert seen == []
+    QTest.keyClick(win._spin_point, Qt.Key.Key_Return)
+    assert seen == [12]
+    assert win._http_cfg["point_number"] == "12"
+
+
 def test_a_priority_the_file_holds_out_of_range_reads_50_and_the_log_says_why(
     monkeypatch, tmp_path
 ) -> None:
