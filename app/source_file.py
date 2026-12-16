@@ -41,6 +41,15 @@ def text(device_id: str, priority: int, stream: str, point: int | None = None) -
     return "".join(f"{line}\n" for line in lines)
 
 
+def _holds(path: Path, content: str) -> bool:
+    """The file there holds content already: a stick changed or a sidecar deleted does
+    not, and gets it again."""
+    try:
+        return path.read_text(encoding="utf-8") == content
+    except OSError, UnicodeDecodeError:
+        return False
+
+
 class Writer:
     """Writes sidecars on a thread of its own, the latest request for each file.
 
@@ -64,10 +73,13 @@ class Writer:
         self._thread.start()
 
     def request(self, path: Path, content: str) -> None:
-        """Write content to path as soon as the thread can, replacing an older wish."""
+        """Write content to path as soon as the thread can, replacing an older wish;
+        a file that holds it already is left as it is."""
         with self._lock:
             if self._closing:
                 return
+            if path in self._failing and self._pending.get(path) == content:
+                return  # its retry is due: a burst of wishes is no burst of tries
             self._pending[path] = content
             self._due[path] = 0.0
             self._lock.notify()
@@ -107,6 +119,10 @@ class Writer:
         while (job := self._next()) is not None:
             path, content = job
             try:  # never a folder made: a stick pulled out is waited for
+                if _holds(path, content):  # read here, never on the window's thread
+                    with self._lock:
+                        self._failing.discard(path)
+                    continue
                 write_in_one_step(path, content)
             except OSError as exc:
                 self._failed(path, content, exc)

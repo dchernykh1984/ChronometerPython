@@ -270,12 +270,21 @@ def test_a_change_writes_the_sidecar_a_second_on_with_the_last_values(
     assert win._sidecar_timer.isActive()
     win._sidecar_timer.stop()
     win._write_sidecars()
-    win._write_sidecars()  # nothing new: asked once
     contents = [content for _path, content in win._sidecars.asked]
     assert contents == [
         "device_id=dev\npriority=50\nstream=crossings\npoint=0\n",
         "device_id=dev\npriority=4\nstream=crossings\npoint=0\n",
     ]
+
+
+def test_every_write_of_the_results_file_asks_its_sidecar_again(win, results) -> None:
+    """A stick changed, or a sidecar deleted, gets it back with the next crossing: the
+    writer leaves one that holds the values as it is."""
+    win._write_sidecars()
+    win._schedule_finish_upload()
+    win._schedule_finish_upload()
+    win._finish_upload_timer.stop()
+    assert len(win._sidecars.asked) == 3
 
 
 def test_a_new_results_file_gets_its_sidecar_with_its_first_write(

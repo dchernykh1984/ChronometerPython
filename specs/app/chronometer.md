@@ -147,8 +147,8 @@ frozen (on macOS the folder holding the `.app`), the working directory in develo
   - `.source.txt`: the sidecar naming this device for the protocol generator -- `device_id`,
     `priority`, `stream=crossings` and `point` -- and beside the groups file its own, with
     `stream=groups` (spec 004; FinishProtocolGeneratorPython's `local-sources.md`). Written by a
-    thread of its own at start beside the files there are, after the first write of a results
-    file this run has not described with the current values, on "Save group", and a second after
+    thread of its own at start beside the files there are, after every write of the results file --
+    a sidecar holding the values is left as it is --, on "Save group", and a second after
     the priority, the device id, the point or a path last changed; a failed write is tried again
     every 2 s and said once, and a close gives the pending ones a last try of 2 s at most. A
     crossing never waits for it.
