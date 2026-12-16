@@ -339,6 +339,25 @@ def test_save_group_writes_the_groups_sidecar(win, tmp_path) -> None:
     assert (tmp_path / "groups.source.txt") in [path for path, _ in win._sidecars.asked]
 
 
+def test_an_answer_delivered_after_the_close_starts_no_upload(
+    win, monkeypatch, results
+) -> None:
+    """Qt delivers an answer emitted while the close waits after it: a re-send started
+    then would be a thread no close waits for, and the app would abort at exit."""
+    monkeypatch.setattr(
+        mw.QMessageBox, "question", lambda *a, **k: mw.QMessageBox.StandardButton.Yes
+    )
+    _uploads(win, monkeypatch)
+    win._upload_finish_stream()  # carrying 50
+    calls = list(win._start_upload.call_args_list)
+    win._spin_priority.setValue(2)  # changed while it is in flight
+    win.closeEvent(Mock())
+    win._start_upload.reset_mock()
+    func, on_done = calls[0].args
+    on_done(func())  # its answer, after the close
+    win._start_upload.assert_not_called()
+
+
 def test_a_close_writes_a_waiting_sidecar_and_closes_the_writer(
     win, monkeypatch, results
 ) -> None:

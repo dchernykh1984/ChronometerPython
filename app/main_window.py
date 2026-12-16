@@ -161,6 +161,7 @@ class MainWindow(QMainWindow):
         # settled, a failed try again after a growing pause, and the sidecars beside
         # the files written a second after the last change, by a thread of their own.
         self._filling_http = False  # filling the fields at start fires their signals
+        self._closing = False  # an answer delivered after the close starts no upload
         self._in_flight = dict.fromkeys(resend.STREAMS, 0)
         self._resend_pause: dict[str, float | None] = dict.fromkeys(resend.STREAMS)
         self._resend_timer = QTimer(self)
@@ -1934,7 +1935,7 @@ class MainWindow(QMainWindow):
         """Push the stream's file with the device's priority, read in the worker. Sent
         ``again`` for a priority changed, the lines its last upload read go, and nothing
         when that file is missing, unreadable or empty (spec 004, research R2)."""
-        target = self._site_target(stream)
+        target = None if self._closing else self._site_target(stream)
         if target is None:
             return
         site, token, device, path, point = target
@@ -2402,6 +2403,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._may_close():
+            # An upload's answer emitted while the close waits is still delivered after
+            # it: what it would start, no close would wait for -- a crash at exit.
+            self._closing = True
             self._stop_source(wait=True)
             self._save_chip_state()
             # The last crossings, kept before the waits below: an upload, its signal
