@@ -413,6 +413,29 @@ class TestHttpConfig:
         assert (again["device_id"], again["token"]) == (cfg["device_id"], "tok")
         assert not list(tmp_path.glob("*.tmp"))
 
+    def test_a_save_never_holds_the_windows_thread(self, tmp_path, monkeypatch) -> None:
+        """No flush to the disk and no patience with a held file: a press stamped while
+        the window saves around an upload is stamped on time."""
+        import os
+        import time as clock
+
+        from app.models import load_http_config, save_http_config
+
+        p = tmp_path / "http.txt"
+        cfg = load_http_config(str(p))
+        monkeypatch.setattr(os, "fsync", lambda fd: clock.sleep(0.3))  # a slow stick
+        started = clock.monotonic()
+        assert save_http_config(cfg, str(p))
+        assert clock.monotonic() - started < 0.2
+
+        def held(*args, **kwargs):
+            raise PermissionError("another program holds it")
+
+        monkeypatch.setattr(os, "replace", held)  # an antivirus scanning it
+        started = clock.monotonic()
+        assert not save_http_config(cfg, str(p))
+        assert clock.monotonic() - started < 0.2
+
     def test_ignores_unknown_keys(self, tmp_path) -> None:
         from app.models import load_http_config
 
