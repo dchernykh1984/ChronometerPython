@@ -76,8 +76,10 @@ def load_http_config(path: str = HTTP_CONFIG_PATH) -> dict[str, str]:
 
 def save_http_config(cfg: dict[str, str], path: str = HTTP_CONFIG_PATH) -> bool:
     """Persist the HTTP config (only the known keys, as key=value lines), in one step:
-    a crash or a failure midway leaves the old file -- its device id and token -- not
-    a half-written one. It is written around every upload."""
+    a failure midway leaves the old file -- its device id and token -- not a half-
+    written one. Written on the window's thread around every upload, it never waits,
+    as the backups do not: no flush to the disk, no patience with a held file (a press
+    stamped during the wait would be stamped late); the next save tries again."""
     from app.results_file import write_in_one_step  # it reads models: imported here
 
     try:
@@ -86,7 +88,7 @@ def save_http_config(cfg: dict[str, str], path: str = HTTP_CONFIG_PATH) -> bool:
             for key, default in _HTTP_CONFIG_DEFAULTS.items()
         )
         app_path(path).parent.mkdir(parents=True, exist_ok=True)
-        write_in_one_step(app_path(path), text)
+        write_in_one_step(app_path(path), text, patience_s=0, sync=False)
         return True
     except OSError:
         return False
