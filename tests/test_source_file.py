@@ -1,0 +1,106 @@
+"""The sidecar beside the results and groups files (spec 004, research R3)."""
+
+from __future__ import annotations
+
+import threading
+import time
+from pathlib import Path
+
+from app import source_file
+from app.device_files import source_file as sidecar_of
+
+
+def _until(check, seconds: float = 3.0) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.01)
+    return check()
+
+
+def test_the_sidecar_names_the_device_its_priority_stream_and_point() -> None:
+    assert source_file.text("dev-1", 2, source_file.CROSSINGS, 0) == (
+        "device_id=dev-1\npriority=2\nstream=crossings\npoint=0\n"
+    )
+    assert source_file.text("dev-1", 50, source_file.GROUPS) == (
+        "device_id=dev-1\npriority=50\nstream=groups\n"
+    )
+
+
+def test_a_device_id_loses_its_hash_and_line_breaks_and_is_cut_to_64() -> None:
+    first = source_file.text(
+        "a#b\nc\r\nd\u2028e" + "x" * 80, 50, "groups"
+    ).splitlines()[0]
+    assert first == "device_id=" + ("abcde" + "x" * 80)[:64]
+    assert source_file.text("#\n", 50, "groups") == "priority=50\nstream=groups\n"
+
+
+def test_the_sidecar_is_named_after_the_file_it_describes() -> None:
+    assert sidecar_of("r/results.txt") == str(Path("r/results.source.txt"))
+    assert sidecar_of("r/finish.day1") == str(Path("r/finish.day1.source.txt"))
+    assert sidecar_of("r/finish") == str(Path("r/finish..source.txt"))
+    assert sidecar_of("") == ""
+
+
+def test_the_writer_writes_the_latest_request(tmp_path) -> None:
+    writer = source_file.Writer(on_failure=lambda why: None)
+    target = tmp_path / "results.source.txt"
+    writer.request(target, "priority=1\n")
+    writer.request(target, "priority=2\n")
+    assert _until(lambda: target.exists() and target.read_text() == "priority=2\n")
+    assert writer.close() == []
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_failed_write_is_said_once_and_tried_again(tmp_path) -> None:
+    said: list[str] = []
+    writer = source_file.Writer(on_failure=said.append, retry_s=0.05)
+    folder = tmp_path / "stick"
+    target = folder / "results.source.txt"
+    writer.request(target, "priority=3\n")  # the stick is not there yet
+    assert _until(lambda: len(said) == 1)
+    time.sleep(0.2)  # tried again a few times meanwhile
+    assert len(said) == 1
+    assert "results.source.txt" in said[0]
+    folder.mkdir()
+    assert _until(lambda: target.exists() and target.read_text() == "priority=3\n")
+    assert writer.close() == []
+
+
+def test_a_close_gives_each_pending_write_a_last_try_and_says_what_failed(
+    tmp_path,
+) -> None:
+    writer = source_file.Writer(on_failure=lambda why: None, retry_s=60)
+    target = tmp_path / "gone" / "results.source.txt"
+    writer.request(target, "priority=4\n")
+    time.sleep(0.1)  # failed once, its retry a minute off
+    left = writer.close()
+    assert len(left) == 1
+    assert left[0].startswith("results.source.txt: ")
+
+
+def test_a_close_waits_two_seconds_at_most_for_a_stuck_write(
+    tmp_path, monkeypatch
+) -> None:
+    release = threading.Event()
+    monkeypatch.setattr(
+        source_file, "write_in_one_step", lambda *a, **k: release.wait(10)
+    )
+    writer = source_file.Writer(on_failure=lambda why: None)
+    writer.request(tmp_path / "a.source.txt", "priority=5\n")
+    writer.request(tmp_path / "b.source.txt", "priority=5\n")
+    time.sleep(0.05)
+    started = time.monotonic()
+    left = writer.close(wait_s=0.3)
+    assert time.monotonic() - started < 1.0
+    assert any(line.startswith("b.source.txt") for line in left)
+    release.set()
+
+
+def test_a_request_after_the_close_is_dropped(tmp_path) -> None:
+    writer = source_file.Writer(on_failure=lambda why: None)
+    writer.close()
+    writer.request(tmp_path / "late.source.txt", "priority=6\n")
+    time.sleep(0.05)
+    assert not (tmp_path / "late.source.txt").exists()
