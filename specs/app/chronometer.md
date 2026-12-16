@@ -124,8 +124,13 @@ frozen (on macOS the folder holding the `.app`), the working directory in develo
   file asks to save them first (Save, Discard or Cancel); one that cannot be saved keeps the window
   open.
 - Results file and groups file: paths chosen in the UI (frozen by default), appended line by line.
-- `data/http_config.txt`: `site_url`, `token`, `device_id`, `point_number`, `rev_finish`,
-  `rev_group`, as `key=value`. A device id is generated on first use. Never committed.
+- `data/http_config.txt`: `site_url`, `token`, `device_id`, `point_number`, `priority`,
+  `rev_finish`, `rev_group`, and what each stream's last successful upload carried (`sent_finish`,
+  `sent_group`, `sent_priority_finish`, `sent_priority_group`), as `key=value`. A device id is
+  generated on first use; the priority is 50 unless set, and a value that is no whole number of
+  1-99 reads as 50 with a line in the action log. An older version that opens the folder writes
+  the file with its own keys: the priority is 50 there again, and the sidecars name the old number
+  until a newer version runs. Never committed.
 - `temp/stc<unix time>.txt`: a backup after every slot action, DSQ and correction, before Empty
   all, and within 2 s of a burst of beam breaks or chip crossings, unless "Disable backup" is
   checked: the action log, `group#time#`, then each slot as `number#time#action#`; a second one in
@@ -138,7 +143,15 @@ frozen (on macOS the folder holding the `.app`), the working directory in develo
   - `.chip_reads.txt`: `chip#time#device time#antenna#signal#reader#`, every chip read;
   - `.beam_breaks.txt`: `sequence#time#device time#`, every beam break;
   - `.chip_state.json`: the passes, the waiting reads and the crossings not yet written;
-  - `.chip_report.txt`: the last chip report.
+  - `.chip_report.txt`: the last chip report;
+  - `.source.txt`: the sidecar naming this device for the protocol generator -- `device_id`,
+    `priority`, `stream=crossings` and `point` -- and beside the groups file its own, with
+    `stream=groups` (spec 004; FinishProtocolGeneratorPython's `local-sources.md`). Written by a
+    thread of its own at start beside the files there are, after the first write of a results
+    file this run has not described with the current values, on "Save group", and a second after
+    the priority, the device id, the point or a path last changed; a failed write is tried again
+    every 2 s and said once, and a close gives the pending ones a last try of 2 s at most. A
+    crossing never waits for it.
 - `temp/results<unix time>_<n>.txt` and `temp/start<unix time>_<n>.txt`: the results file before a
   correction, the start protocol file before a download.
 - Reading tries UTF-8, then cp1251, then Latin-1, for files from the older C++ chronometer.
@@ -156,6 +169,15 @@ Only when the site URL, token and device id are all set; otherwise nothing is se
   `POST /api/v1/finish-times/` (point 0) or `POST /api/v1/remote-points/` (point N), with the
   device id and an increasing `client_revision` (`rev_finish`).
 - "Save group" sends the whole groups file to `POST /api/v1/group-times/` (`rev_group`).
+- Every upload carries the device's priority, "Priority" beside the point in the site's box: a
+  whole number 1-99, a smaller one trusted more, 50 by default (spec 004). A change of it is sent
+  by itself 2 s after the last change -- and at start, and after each answer -- for each stream
+  whose last successful upload went to the current site, token, device id, point and file and
+  carried another number, or one unknown since an upload carrying another started, none of its
+  uploads in flight: the lines of that file as they are, with the stream's next revision. A file
+  missing or unreadable waits, and so does an empty one unless the last upload was empty; a failed
+  try waits 10 s, doubling up to 5 minutes, never at once. A change of the device id or the point
+  is not sent by itself: the next mark carries it.
 - "Get groups" reads group names from `GET /api/v1/participants/` and replaces the list.
 - A correction in the Crossings tab uploads the whole results file as a write does.
 - "Download start protocol from the site" reads `GET /api/v1/start-list/`, the lines every device

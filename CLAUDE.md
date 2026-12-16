@@ -42,7 +42,10 @@ it, so one copied folder per event keeps its own settings, results and counters.
 ## Site upload (three streams, one snapshot each)
 
 Uploads only run when `site_url`, `token` and `device_id` are all set;
-otherwise they are skipped silently. Each upload posts the *whole* file, keyed
+otherwise they are skipped silently. Each carries the device's `priority`
+(1-99, 50 by default, spec 004); a change of it is sent again by itself
+(`app/priority_resend.py`), and `app/source_file.py` writes the sidecar naming
+the device beside the results and groups files. Each upload posts the *whole* file, keyed
 by `device_id`, with an incrementing `client_revision` the server uses to reject
 a stale overwrite (HTTP 409).
 

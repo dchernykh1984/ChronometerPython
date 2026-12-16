@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `/specs/004-source-priority/spec.md`
 
-**Status**: A plan only, made at the maintainer's word of 2026-12-14. No code is written until they say so.
+**Status**: Made at the maintainer's word of 2026-12-14; built on their word of 2026-12-16.
 
 ## Summary
 
