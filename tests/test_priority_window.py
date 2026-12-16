@@ -378,3 +378,97 @@ def test_a_close_writes_a_waiting_sidecar_and_closes_the_writer(
     assert closed == [True]
     logged = [win._log.item(i).text() for i in range(win._log.count())]
     assert any("a sidecar was not written: x: down" in line for line in logged)
+
+
+# -- the quickstart's steps, end to end (code review 3) ---------------------------
+
+
+def _logged(window) -> list[str]:
+    return [window._log.item(i).text() for i in range(window._log.count())]
+
+
+def test_a_groups_stream_sent_before_goes_again_with_the_new_number(
+    win, monkeypatch, tmp_path, results
+) -> None:
+    (tmp_path / "groups.txt").write_text("GroupA#0 10:0:0#\n", encoding="utf-8")
+    fakes = _uploads(win, monkeypatch)
+    _sent_before(win, resend.GROUP)
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    _run_uploads(win)
+    groups = fakes["upload_group_times"]
+    assert groups.call_count == 1
+    assert groups.call_args.args[3] == ["GroupA#0 10:0:0#"]
+    assert groups.call_args.kwargs == {"priority": 2}
+    fakes["upload_finish_times"].assert_not_called()  # never sent: not sent again
+
+
+def test_each_try_is_logged_and_the_number_reaches_the_site_once_it_is_back(
+    win, monkeypatch, results
+) -> None:
+    fakes = _uploads(win, monkeypatch)
+    _sent_before(win)
+    fakes["upload_finish_times"].side_effect = ValueError("Connection error: down")
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    _run_uploads(win)
+    win._resend_retry[resend.FINISH].stop()
+    win._check_resend(resend.FINISH)  # the pause over, the network still down
+    _run_uploads(win)
+    assert sum("site upload error" in line for line in _logged(win)) == 2
+    fakes["upload_finish_times"].side_effect = None  # the network back
+    win._resend_retry[resend.FINISH].stop()
+    win._check_resend(resend.FINISH)
+    _run_uploads(win)
+    assert win._http_cfg["sent_priority_finish"] == "2"
+    assert not win._resend_retry[resend.FINISH].isActive()
+    win._start_upload.assert_not_called()  # nothing more after the success
+
+
+def test_both_sidecars_are_asked_at_start_from_any_working_folder(
+    monkeypatch, tmp_path, results
+) -> None:
+    groups = tmp_path / "groups.txt"
+    groups.write_text("GroupA#0 10:0:0#\n", encoding="utf-8")
+    config = tmp_path / "groupsList.txt"
+    save_config(str(config), [], str(results), str(groups))
+    cfg = {"device_id": "dev", "priority": "3", "point_number": "2"}
+    monkeypatch.setattr(mw, "load_http_config", lambda *a, **k: dict(cfg))
+    monkeypatch.setattr(mw, "save_http_config", lambda *a, **k: True)
+    monkeypatch.setattr(mw, "load_sources", lambda *a, **k: dict(sources.DEFAULTS))
+    monkeypatch.setattr(mw, "_CONFIG_PATH", str(config))
+    monkeypatch.chdir(tmp_path.anchor)  # started from another working folder
+    window = mw.MainWindow()
+    try:
+        asked = dict(window._sidecars.asked)  # type: ignore[attr-defined]
+        assert asked[tmp_path / "results.source.txt"] == (
+            "device_id=dev\npriority=3\nstream=crossings\npoint=2\n"
+        )
+        assert asked[tmp_path / "groups.source.txt"] == (
+            "device_id=dev\npriority=3\nstream=groups\n"
+        )
+    finally:
+        for timer in (window._sidecar_timer, window._finish_upload_timer):
+            timer.stop()
+        window.deleteLater()
+
+
+def test_a_path_typed_letter_by_letter_gives_one_sidecar_beside_the_file(
+    win, tmp_path
+) -> None:
+    folder = tmp_path / "sub"
+    folder.mkdir()
+    target = folder / "day2.txt"
+    target.write_text("7#0 10:0:1.000#finish#\n", encoding="utf-8")
+    (folder / "day").write_text("x\n", encoding="utf-8")  # a file passed on the way
+    win._edit_results_file.clear()
+    win._sidecar_timer.stop()
+    win._sidecars.asked.clear()
+    typed = str(target)
+    for n in range(1, len(typed) + 1):  # each letter's textChanged
+        win._edit_results_file.setText(typed[:n])
+    assert win._sidecars.asked == []  # nothing while typing
+    assert win._sidecar_timer.isActive()
+    win._sidecar_timer.stop()
+    win._write_sidecars()  # the timer's one shot, a second after the last letter
+    assert [path for path, _ in win._sidecars.asked] == [folder / "day2.source.txt"]
