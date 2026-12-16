@@ -126,6 +126,8 @@ class Writer:
                 write_in_one_step(path, content)
             except OSError as exc:
                 self._failed(path, content, exc)
+            except Exception as exc:  # the thread outlives any one file, said and left
+                self._on_failure(f"{path.name} could not be written ({exc})")
             else:
                 with self._lock:
                     self._failing.discard(path)
