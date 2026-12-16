@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from app import source_file
-from app.device_files import source_file as sidecar_of
+from app.device_files import sidecar_of
 
 
 def _until(check, seconds: float = 10.0) -> bool:
