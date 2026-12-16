@@ -394,6 +394,25 @@ class TestHttpConfig:
         assert priority_value(load_http_config(str(p))) == (50, "")
         assert priority_value({}) == (50, "")
 
+    def test_a_save_failing_midway_leaves_the_old_file_whole(self, tmp_path) -> None:
+        """Written around every upload: a failure keeps the device id and the token."""
+        from app.models import load_http_config, save_http_config
+
+        p = tmp_path / "http.txt"
+        cfg = load_http_config(str(p))
+        cfg.update(token="tok", site_url="https://x")
+        assert save_http_config(cfg, str(p))
+
+        class Broken(str):
+            def __format__(self, spec: str) -> str:
+                raise OSError("the disk went away")
+
+        broken = dict(cfg, token=Broken("tok2"))  # it fails at the second line
+        assert not save_http_config(broken, str(p))
+        again = load_http_config(str(p))
+        assert (again["device_id"], again["token"]) == (cfg["device_id"], "tok")
+        assert not list(tmp_path.glob("*.tmp"))
+
     def test_ignores_unknown_keys(self, tmp_path) -> None:
         from app.models import load_http_config
 
