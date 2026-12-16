@@ -10,7 +10,8 @@ from app import source_file
 from app.device_files import source_file as sidecar_of
 
 
-def _until(check, seconds: float = 3.0) -> bool:
+def _until(check, seconds: float = 10.0) -> bool:
+    """Wait for what the writer's thread does, as long as a slow CI runner needs."""
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         if check():
@@ -63,13 +64,21 @@ def test_a_sidecar_holding_the_values_is_left_and_one_lost_is_written_again(
         writes.append(path)
         real(path, content, *args, **kwargs)
 
+    looked: list[Path] = []
+    holds = source_file._holds
+
+    def looking(path, content):
+        looked.append(path)
+        return holds(path, content)
+
     monkeypatch.setattr(source_file, "write_in_one_step", counted)
+    monkeypatch.setattr(source_file, "_holds", looking)
     writer = source_file.Writer(on_failure=lambda why: None)
     target = tmp_path / "results.source.txt"
     writer.request(target, "priority=1\n")
     assert _until(lambda: target.exists())
     writer.request(target, "priority=1\n")  # a crossing's wish, nothing new
-    time.sleep(0.1)
+    assert _until(lambda: len(looked) == 2)  # the thread has looked at it
     assert writes == [target]
     target.unlink()  # the stick changed
     writer.request(target, "priority=1\n")
@@ -77,14 +86,21 @@ def test_a_sidecar_holding_the_values_is_left_and_one_lost_is_written_again(
     assert writer.close() == []
 
 
-def test_a_failed_write_is_said_once_and_tried_again(tmp_path) -> None:
+def test_a_failed_write_is_said_once_and_tried_again(tmp_path, monkeypatch) -> None:
+    tries: list[Path] = []
+    real = source_file.write_in_one_step
+
+    def tried(path, content, *args, **kwargs):
+        tries.append(path)
+        real(path, content, *args, **kwargs)
+
+    monkeypatch.setattr(source_file, "write_in_one_step", tried)
     said: list[str] = []
     writer = source_file.Writer(on_failure=said.append, retry_s=0.05)
     folder = tmp_path / "stick"
     target = folder / "results.source.txt"
     writer.request(target, "priority=3\n")  # the stick is not there yet
-    assert _until(lambda: len(said) == 1)
-    time.sleep(0.2)  # tried again a few times meanwhile
+    assert _until(lambda: len(tries) >= 3)  # tried again a few times meanwhile
     assert len(said) == 1
     assert "results.source.txt" in said[0]
     folder.mkdir()
@@ -109,20 +125,20 @@ def test_a_write_failing_otherwise_is_said_and_the_writer_goes_on(
     assert _until(lambda: len(said) == 1)
     assert "a.source.txt could not be written (embedded null byte)" in said[0]
     writer.request(tmp_path / "a.source.txt", "priority=7\n")  # the next crossing
-    time.sleep(0.1)
-    assert len(said) == 1  # said once, not at every crossing
     writer.request(tmp_path / "b.source.txt", "priority=7\n")
-    assert _until(lambda: (tmp_path / "b.source.txt").exists())
+    assert _until(lambda: (tmp_path / "b.source.txt").exists())  # a's tried first
+    assert len(said) == 1  # said once, not at every crossing
     assert writer.close() == []
 
 
 def test_a_close_gives_each_pending_write_a_last_try_and_says_what_failed(
     tmp_path,
 ) -> None:
-    writer = source_file.Writer(on_failure=lambda why: None, retry_s=60)
+    said: list[str] = []
+    writer = source_file.Writer(on_failure=said.append, retry_s=60)
     target = tmp_path / "gone" / "results.source.txt"
     writer.request(target, "priority=4\n")
-    time.sleep(0.1)  # failed once, its retry a minute off
+    assert _until(lambda: len(said) == 1)  # failed once, its retry a minute off
     left = writer.close()
     assert len(left) == 1
     assert left[0].startswith("results.source.txt: ")
