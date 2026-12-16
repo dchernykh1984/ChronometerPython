@@ -92,6 +92,27 @@ def test_a_failed_write_is_said_once_and_tried_again(tmp_path) -> None:
     assert writer.close() == []
 
 
+def test_a_write_failing_otherwise_is_said_and_the_writer_goes_on(
+    tmp_path, monkeypatch
+) -> None:
+    real = source_file.write_in_one_step
+
+    def odd(path, content, *args, **kwargs):
+        if path.name == "a.source.txt":
+            raise ValueError("embedded null byte")
+        real(path, content, *args, **kwargs)
+
+    monkeypatch.setattr(source_file, "write_in_one_step", odd)
+    said: list[str] = []
+    writer = source_file.Writer(on_failure=said.append)
+    writer.request(tmp_path / "a.source.txt", "priority=7\n")
+    assert _until(lambda: len(said) == 1)
+    assert "a.source.txt could not be written (embedded null byte)" in said[0]
+    writer.request(tmp_path / "b.source.txt", "priority=7\n")
+    assert _until(lambda: (tmp_path / "b.source.txt").exists())
+    assert writer.close() == []
+
+
 def test_a_close_gives_each_pending_write_a_last_try_and_says_what_failed(
     tmp_path,
 ) -> None:
