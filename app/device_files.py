@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 
-def source_file(data_path: str) -> str:
+def sidecar_of(data_path: str) -> str:
     """The sidecar naming this device beside a file of its lines, for the protocol
     generator (spec 004): ``results.txt`` -> ``results.source.txt``."""
     return side_file(data_path, "source")

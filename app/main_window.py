@@ -55,8 +55,7 @@ from app.connector_host import ConnectorHost, builtin_command
 from app.connectors import BOARDS, connectors_for, find, runs_itself
 from app.connectors.boards import many as board_picks
 from app.connectors.boards import scan as board_scan
-from app.device_files import side_file
-from app.device_files import source_file as sidecar_of
+from app.device_files import side_file, sidecar_of
 from app.http_io import (
     fetch_groups,
     fetch_start_list,
@@ -1933,8 +1932,9 @@ class MainWindow(QMainWindow):
 
     def _upload_stream(self, stream: str, again: bool = False) -> None:
         """Push the stream's file with the device's priority, read in the worker. Sent
-        ``again`` for a priority changed, the lines its last upload read go, and nothing
-        when that file is missing, unreadable or empty (spec 004, research R2)."""
+        ``again`` for a priority changed, the file its last upload read goes as it is
+        now: nothing when it is missing or unreadable, or empty while the last upload
+        was not (spec 004, research R2)."""
         target = None if self._closing else self._site_target(stream)
         if target is None:
             return
