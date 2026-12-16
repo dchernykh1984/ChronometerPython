@@ -131,19 +131,25 @@ def test_a_close_gives_each_pending_write_a_last_try_and_says_what_failed(
 def test_a_close_waits_two_seconds_at_most_for_a_stuck_write(
     tmp_path, monkeypatch
 ) -> None:
-    release = threading.Event()
-    monkeypatch.setattr(
-        source_file, "write_in_one_step", lambda *a, **k: release.wait(10)
-    )
+    entered, release = threading.Event(), threading.Event()
+
+    def stuck(*args, **kwargs) -> None:
+        entered.set()
+        release.wait(10)
+
+    monkeypatch.setattr(source_file, "write_in_one_step", stuck)
     writer = source_file.Writer(on_failure=lambda why: None)
-    writer.request(tmp_path / "a.source.txt", "priority=5\n")
-    writer.request(tmp_path / "b.source.txt", "priority=5\n")
-    time.sleep(0.05)
-    started = time.monotonic()
-    left = writer.close(wait_s=0.3)
-    assert time.monotonic() - started < 1.0
-    assert any(line.startswith("b.source.txt") for line in left)
-    release.set()
+    try:
+        writer.request(tmp_path / "a.source.txt", "priority=5\n")
+        writer.request(tmp_path / "b.source.txt", "priority=5\n")
+        assert entered.wait(10)  # a's write is stuck on the stick
+        started = time.monotonic()
+        left = writer.close(wait_s=0.3)
+        assert time.monotonic() - started < 2.0
+        assert "a.source.txt: still being written when time was up" in left
+        assert any(line.startswith("b.source.txt") for line in left)
+    finally:
+        release.set()
 
 
 def test_a_request_after_the_close_is_dropped(tmp_path) -> None:

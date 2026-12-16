@@ -68,6 +68,7 @@ class Writer:
         self._due: dict[Path, float] = {}  # when each is to be tried, monotonic
         self._failing: set[Path] = set()  # said once, until a write succeeds
         self._left: dict[Path, str] = {}  # why a close's last try failed
+        self._writing: Path | None = None  # the file the thread is in the middle of
         self._closing = False
         self._thread = threading.Thread(target=self._run, name="sidecars", daemon=True)
         self._thread.start()
@@ -93,6 +94,8 @@ class Writer:
         self._thread.join(wait_s)
         with self._lock:
             left = dict(self._left)
+            if self._thread.is_alive() and self._writing is not None:  # a stuck stick
+                left.setdefault(self._writing, "still being written when time was up")
             for path in self._pending:  # still waiting when the time was up
                 left.setdefault(path, "no time was left to write it")
             self._pending.clear()
@@ -118,6 +121,8 @@ class Writer:
     def _run(self) -> None:
         while (job := self._next()) is not None:
             path, content = job
+            with self._lock:
+                self._writing = path
             try:  # never a folder made: a stick pulled out is waited for
                 if _holds(path, content):  # read here, never on the window's thread
                     with self._lock:
@@ -136,6 +141,9 @@ class Writer:
             else:
                 with self._lock:
                     self._failing.discard(path)
+            finally:
+                with self._lock:
+                    self._writing = None
 
     def _failed(self, path: Path, content: str, exc: OSError) -> None:
         with self._lock:
