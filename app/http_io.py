@@ -7,6 +7,9 @@ rejects a stale ``client_revision`` with HTTP 409), mirroring the start-list exc
 * group starts        -> POST /api/v1/group-times/
 * finish crossings    -> POST /api/v1/finish-times/   (point 0)
 * remote-point cross. -> POST /api/v1/remote-points/  (point_number 1..N)
+
+Each carries the device's priority (spec 004): a site that does not know the field
+ignores it.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from app.models import one_line
+from app.models import PRIORITY_DEFAULT, one_line
 
 
 def fetch_groups(site_url: str, token: str) -> list[str]:
@@ -142,7 +145,13 @@ def _post(url: str, payload: dict) -> int:
 
 
 def upload_group_times(
-    site_url: str, token: str, device_id: str, items: list[str], client_revision: int
+    site_url: str,
+    token: str,
+    device_id: str,
+    items: list[str],
+    client_revision: int,
+    *,
+    priority: int = PRIORITY_DEFAULT,
 ) -> int:
     """Upload this device's group-start times; returns the count stored."""
     return _post(
@@ -152,12 +161,19 @@ def upload_group_times(
             "device_id": device_id,
             "items": items,
             "client_revision": client_revision,
+            "priority": priority,
         },
     )
 
 
 def upload_finish_times(
-    site_url: str, token: str, device_id: str, items: list[str], client_revision: int
+    site_url: str,
+    token: str,
+    device_id: str,
+    items: list[str],
+    client_revision: int,
+    *,
+    priority: int = PRIORITY_DEFAULT,
 ) -> int:
     """Upload this device's finish (point 0) crossings; returns count stored."""
     return _post(
@@ -167,6 +183,7 @@ def upload_finish_times(
             "device_id": device_id,
             "items": items,
             "client_revision": client_revision,
+            "priority": priority,
         },
     )
 
@@ -178,6 +195,8 @@ def upload_remote_points(
     point_number: int,
     items: list[str],
     client_revision: int,
+    *,
+    priority: int = PRIORITY_DEFAULT,
 ) -> int:
     """Upload this device's crossings for remote control point N (1..N)."""
     return _post(
@@ -188,5 +207,6 @@ def upload_remote_points(
             "point_number": point_number,
             "items": items,
             "client_revision": client_revision,
+            "priority": priority,
         },
     )
