@@ -86,6 +86,18 @@ def save_http_config(cfg: dict[str, str], path: str = HTTP_CONFIG_PATH) -> bool:
         return False
 
 
+def kept_path(path: str) -> str:
+    """A path as the race config reads it back: stripped, with forward slashes."""
+    return path.strip().replace("\\", "/")
+
+
+def same_file(first: str, second: str) -> bool:
+    """Two spellings of one file, as the config would read them back, case aside as
+    Windows and macOS put it aside; an empty path is no file."""
+    kept = kept_path(first)
+    return bool(kept) and kept.casefold() == kept_path(second).casefold()
+
+
 def read_file_lines(path: str) -> list[str]:
     """Read non-empty lines from a results/groups file; [] if missing.
 
