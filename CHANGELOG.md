@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.9.0](https://github.com/dchernykh1984/ChronometerPython/compare/v0.8.4...v0.9.0) (2026-12-17)
+
+
+### Features
+
+* **files:** the sidecar naming the device, its priority, stream and point beside its results and groups files, and the thread that writes it ([247429f](https://github.com/dchernykh1984/ChronometerPython/commit/247429f3bfee19f5aff2be74f8e54895ecb671a3))
+* **site:** every upload of finish times, control point times and group starts carries the device's priority ([ce73991](https://github.com/dchernykh1984/ChronometerPython/commit/ce73991ccb1b80bdc2099830d400d0af842c2aae))
+* **site:** the device's priority among the timing sources, a whole number 1-99, 50 by default, read back as 50 with the reason when the file holds another ([652dd28](https://github.com/dchernykh1984/ChronometerPython/commit/652dd2824e64b7678b1673cc1de2d8f536359515))
+* **site:** the rules of sending a stream again when the priority changes -- only to its last target, a number it did not carry, the file's lines as they are ([0817825](https://github.com/dchernykh1984/ChronometerPython/commit/0817825947b538151f1f22e5a7c014066540ff52))
+* **site:** the window's Priority field beside the point, every upload carrying it, a change sent again once settled, and the sidecars written beside the files ([41cc730](https://github.com/dchernykh1984/ChronometerPython/commit/41cc730e313c7e1340346c1dd8a3775400a836fb))
+
+
+### Bug Fixes
+
+* **files:** a close that runs out of time names the sidecar still being written too -- a stuck stick's write left no line (review) ([60a7688](https://github.com/dchernykh1984/ChronometerPython/commit/60a7688fb812ade28fb78c7c8ae4dccf8b511a51))
+* **files:** a sidecar write failing otherwise than on the disk is said once, not at every crossing (review) ([bd9055f](https://github.com/dchernykh1984/ChronometerPython/commit/bd9055f8c3d40e001a91d721f73fe4b3bb7da53f))
+* **files:** the results sidecar asked at every write and left when it holds the values -- a stick changed or a sidecar deleted got none for the rest of the session (review) ([3ffb4d7](https://github.com/dchernykh1984/ChronometerPython/commit/3ffb4d7009b602e950d70f05713199b364d1f20f))
+* **files:** the sidecars' writer outlives a write that fails otherwise than on the disk, says it and goes on -- the thread ended and every later sidecar was dropped in silence (review) ([c9a57f6](https://github.com/dchernykh1984/ChronometerPython/commit/c9a57f68d9d983d76540a6621607181c092ede17))
+* **site:** a point typed is taken once the typing ends -- typing 12 sent a crossing to control point 1 and named it in the sidecar for a moment (review) ([ffe474b](https://github.com/dchernykh1984/ChronometerPython/commit/ffe474b99a8ad4da4c80d77e296b26f674ac503b))
+* **site:** a priority typed is taken once the typing ends -- typing 12 made the device priority 1, the most trusted, for a moment (review) ([a0b7dc4](https://github.com/dchernykh1984/ChronometerPython/commit/a0b7dc47ee695bca1fdbc182bddc488cd5413e99))
+* **site:** a re-send that found its file missing or emptied keeps the number the site is known to hold -- set back to it, it was sent once more for nothing (review) ([3d3cd9e](https://github.com/dchernykh1984/ChronometerPython/commit/3d3cd9eed7c4850f1804cc4c9e51fcbe434dc499))
+* **site:** an upload's answer delivered after the close starts no upload -- a priority changed while it flew made one that aborted the app at exit (review) ([c6b369b](https://github.com/dchernykh1984/ChronometerPython/commit/c6b369bf7c4266a3e11c66bc47b4eed47a5966b4))
+* **site:** the site settings are written in one step -- written around every upload now, a failure midway lost the device id and the token (review) ([2a23286](https://github.com/dchernykh1984/ChronometerPython/commit/2a232869c062a09990dfb0f5299930122c49763b))
+* **site:** the site settings' one-step write never waits on the window's thread -- no flush and no patience, as the backups, so a press around an upload is stamped on time (review) ([06cee38](https://github.com/dchernykh1984/ChronometerPython/commit/06cee3897ecbf2f0eae385b1af09c2bd401f707b))
+
+
+### Documentation
+
+* **agents:** a pull request holds at most 99 commits -- the 100th starts the next branch and a pull request on the previous one's, as GitHub's rebase merge takes no more ([593e860](https://github.com/dchernykh1984/ChronometerPython/commit/593e860f22d0d799eefa6da2fb6972ad2715e53c))
+* **specs:** a failed answer only arms the pause, an unknown priority kept on disk, answers out of order ignored, a file emptied on purpose carries the number, a daemon writer -- review of the plan, cycle 4 ([939f6ed](https://github.com/dchernykh1984/ChronometerPython/commit/939f6ed3832b73dcf2506094182657207f37e7d3))
+* **specs:** a priority change sends again only the streams already sent to the event, settled, retried; the sidecar written off the window's thread for files that exist; the point shown with the results file -- review of the plan, cycle 1 ([47f0825](https://github.com/dchernykh1984/ChronometerPython/commit/47f082565da7c1da8b3cd7a94c84b1374f741e88))
+* **specs:** a priority re-sent only to the target its stream last went to, never empty, again at start; one sidecar writer; the logic in a Qt-free module -- review of the plan, cycle 2 ([388c10e](https://github.com/dchernykh1984/ChronometerPython/commit/388c10e9accf20b26452d04cbc682f0eb562a073))
+* **specs:** a re-send that finds nothing keeps the site's known number, an answer after the close starts nothing, and how a sidecar's failures are tried and said (review) ([588971f](https://github.com/dchernykh1984/ChronometerPython/commit/588971f9417b3ea3ab94d9adacd8018c9ae085de))
+* **specs:** a timing device says its own priority ([631bc88](https://github.com/dchernykh1984/ChronometerPython/commit/631bc885bb846ce4e1afd0320bfaaf5128d967df))
+* **specs:** the chronometer's marks keep local time with no zone, by the maintainer's answer ([aa08ee0](https://github.com/dchernykh1984/ChronometerPython/commit/aa08ee0a36c051652896b5ae40465c7cac9ca25a))
+* **specs:** the implementation plan of a device's own priority -- a setting, the uploads, a sidecar beside the results and groups files ([c3857d3](https://github.com/dchernykh1984/ChronometerPython/commit/c3857d3f979c5d3b7ad4419a7e026ce4e495c112))
+* **specs:** the priority, its re-send and the sidecars in the app's spec and the agents' guides, the feature built ([ef17ac6](https://github.com/dchernykh1984/ChronometerPython/commit/ef17ac63a18fa83065a1c0f0f2c7a6356b629bf5))
+* **specs:** the priority's default is 50 and it travels in the chronometer's files too, by the maintainer's answers ([191fd4f](https://github.com/dchernykh1984/ChronometerPython/commit/191fd4f57dd1d5664cccb1fad75636bb82b3a60c))
+* **specs:** the re-send checked on every answer and never while one is in flight, the writer's close and its program path, both sidecars at start, tests kept out of data -- review of the plan, cycle 3 ([8f4b5bc](https://github.com/dchernykh1984/ChronometerPython/commit/8f4b5bc3eebe3d074432194df22260b3be3eeff6))
+* **specs:** the site settings written in one step without waiting, and a typed priority or point taken once the typing ends (review) ([d7c0559](https://github.com/dchernykh1984/ChronometerPython/commit/d7c0559897135060bbef00b933550bc8933e3d47))
+
 ## [0.8.4](https://github.com/dchernykh1984/ChronometerPython/compare/v0.8.3...v0.8.4) (2026-11-26)
 
 
