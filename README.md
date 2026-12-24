@@ -72,9 +72,10 @@ it a folder of its own rather than a shared downloads directory. On macOS the
 files land next to the `.app` bundle, in the folder that contains it.
 
 This is also how you run several events side by side: copy the folder per event,
-and each copy keeps its own data. A symlink or a Finder alias will not work for
-that - it resolves back to the original, so every "copy" would end up sharing one
-set of files. Use real copies.
+and each copy keeps its own data. Copy it once the last marks are on the site: what
+has not arrived yet goes from the copy too, whatever its files hold by then. A
+symlink or a Finder alias will not work for that - it resolves back to the original,
+so every "copy" would end up sharing one set of files. Use real copies.
 
 ### Light beam and timing chips
 
