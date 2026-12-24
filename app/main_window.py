@@ -2336,7 +2336,9 @@ class MainWindow(QMainWindow):
             return
         path, _ = QFileDialog.getSaveFileName(self, "Select results file")
         path = path and portable_path(path)
-        if path and not _same_file(path, self._edit_groups_file.text()):
+        # The other one may be kept whole, by a link to the folder.
+        other = portable_path(str(app_path(self._edit_groups_file.text())))
+        if path and not _same_file(path, other):
             self._edit_results_file.setText(path)
         elif path:
             QMessageBox.warning(
@@ -2350,7 +2352,8 @@ class MainWindow(QMainWindow):
             return
         path, _ = QFileDialog.getSaveFileName(self, "Select groups file")
         path = path and portable_path(path)
-        if path and not _same_file(path, self._edit_results_file.text()):
+        other = portable_path(str(app_path(self._edit_results_file.text())))
+        if path and not _same_file(path, other):
             self._edit_groups_file.setText(path)
         elif path:
             QMessageBox.warning(

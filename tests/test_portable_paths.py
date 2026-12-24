@@ -119,6 +119,33 @@ def test_the_other_files_own_path_is_refused_however_it_is_spelt(
     assert win._edit_results_file.text() == "data/results.txt"
 
 
+def test_the_other_files_own_path_is_refused_in_a_folder_reached_by_a_link(
+    win, race_dir, monkeypatch
+):
+    """A cloud folder in one's home, a mapped drive: the picked path is resolved, the
+    other one is still kept whole by the link, as a version before this one kept it."""
+    link = race_dir.parent / "link"
+    link.symlink_to(race_dir)
+    win._chk_freeze.setChecked(False)
+    fields = {"groups": win._edit_groups_file, "results": win._edit_results_file}
+    for name, field in fields.items():
+        field.setText(f"{link}/data/{name}.txt")
+    said = []
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a: said.append(a[2]))
+    picks = {
+        "groups": win._on_select_results_file,
+        "results": win._on_select_groups_file,
+    }
+    for other, pick in picks.items():
+        monkeypatch.setattr(
+            mw.QFileDialog,
+            "getSaveFileName",
+            lambda *a, p=f"{link}/data/{other}.txt": (p, ""),
+        )
+        pick()
+    assert said == ["Output files for groups and results must not be the same!"] * 2
+
+
 def test_one_file_is_one_in_a_macs_folder_with_a_letter_in_two_parts(
     monkeypatch, tmp_path
 ):
