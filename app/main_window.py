@@ -1910,8 +1910,8 @@ class MainWindow(QMainWindow):
         carried: list[list[str]],
     ) -> None:
         """An upload's answer: what it carried recorded from its own values, then the
-        check run again -- at once after a success, after a pause after a failure, and
-        not at all after a refusal."""
+        check run again -- at once after a success or an earlier upload's refusal,
+        after a pause after a failure, and not at all once the last is refused."""
         self._in_flight[stream] -= 1
         lines = carried[0] if carried else None
         tried = resend.Unanswered(target, priority, rev, lines)
@@ -1931,7 +1931,9 @@ class MainWindow(QMainWindow):
             last = resend.upload_refused(self._http_cfg, stream, rev)
             save_http_config(self._http_cfg)
             # One refused behind a later upload of this window met no other computer.
-            if last and isinstance(result, RevisionConflictError):
+            if not last:
+                self._check_resend(stream)  # that one is owed, or the number changed
+            elif isinstance(result, RevisionConflictError):
                 for line in _SAME_DEVICE_ID:
                     self._append_log(f"  {line}")
             return
