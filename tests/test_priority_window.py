@@ -427,6 +427,30 @@ def test_the_last_upload_stays_owed_when_the_one_before_it_is_answered(
     assert win._start_upload.call_count == 1
 
 
+@pytest.mark.parametrize("the_later_ones_answer", ["arrived", "failed"])
+def test_an_earlier_upload_refused_last_leaves_what_is_due_to_be_sent(
+    win, monkeypatch, results, the_later_ones_answer
+) -> None:
+    """Overtaken on a slow link: its refusal is the last answer there is, and the check
+    held back while it was on its way runs then."""
+    _uploads(win, monkeypatch)
+    win._upload_finish_stream()
+    win._upload_finish_stream()
+    first, last = (call.args[1] for call in win._start_upload.call_args_list)
+    win._start_upload.reset_mock()
+    if the_later_ones_answer == "arrived":
+        last((1, 1))
+        win._spin_priority.setValue(2)
+        win._on_priority_settled()
+    else:
+        last(ValueError("Connection error: timed out"))
+        win._resend_retry[resend.FINISH].stop()
+        win._check_resend(resend.FINISH)  # the pause is over
+    win._start_upload.assert_not_called()
+    first(mw.RevisionConflictError("HTTP 409: A newer snapshot is already stored"))
+    assert win._start_upload.call_count == 1
+
+
 # -- the sidecars -------------------------------------------------------------------
 
 
