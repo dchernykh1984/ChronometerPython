@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import http.server
 import io
 import json
+import threading
 import urllib.error
 from email.message import Message
 
@@ -127,6 +129,37 @@ def test_a_no_is_a_refusal_and_a_later_is_not(monkeypatch, code, refused) -> Non
     with pytest.raises(ValueError) as error:
         http_io.upload_finish_times("https://s", "t", "d", [], 1)
     assert isinstance(error.value, http_io.RefusedError) is refused
+
+
+class _Moved(http.server.BaseHTTPRequestHandler):
+    """A site at http://localhost that sends everybody there from http://127.0.0.1, as
+    one behind https does from http://."""
+
+    def do_POST(self) -> None:
+        # A body left unread resets the connection, and the answer may be lost with it.
+        self.rfile.read(int(self.headers["Content-Length"]))
+        port = self.headers["Host"].rpartition(":")[2]
+        self.send_response(301)
+        self.send_header("Location", f"http://localhost:{port}{self.path}")
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        self.send_error(422)
+
+    def log_message(self, *_args) -> None:
+        pass
+
+
+def test_an_upload_lost_on_a_redirect_names_the_address_to_use() -> None:
+    with http.server.HTTPServer(("127.0.0.1", 0), _Moved) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_port
+        with pytest.raises(http_io.RefusedError) as lost:
+            http_io.upload_finish_times(f"http://127.0.0.1:{port}", "t", "d", [], 1)
+        server.shutdown()
+    assert str(lost.value) == (
+        f"the Site URL redirects to http://localhost:{port}: put that there"
+    )
 
 
 def test_url_error_raises_valueerror(monkeypatch) -> None:
