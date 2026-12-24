@@ -23,7 +23,7 @@ import hashlib
 from dataclasses import dataclass
 
 from app.models import kept_path, read_file_lines
-from app.paths import app_path
+from app.paths import app_path, compared
 
 FINISH = "finish"
 GROUP = "group"
@@ -58,13 +58,14 @@ class Unanswered:
 def digest(site: str, token: str, device_id: str, path: str, point: int | None) -> str:
     """The target a stream goes to, as one value: the site, the token, the device id,
     the point (the results stream only) and the file, compared as the program compares
-    paths -- a path typed with backslashes is the same after a restart."""
+    paths -- a path typed with backslashes is the same after a restart, one kept whole
+    the same once it is kept from the program's folder."""
     parts = (
         site.strip().rstrip("/"),
         token.strip(),
         device_id.strip(),
         "" if point is None else str(point),
-        kept_path(path).casefold(),
+        compared(kept_path(path)),
     )
     return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()[:32]
 
