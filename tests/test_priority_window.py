@@ -310,6 +310,22 @@ def test_a_groups_start_whose_upload_failed_goes_again_after_the_pause(
     assert not retry.isActive()
 
 
+def test_a_new_upload_s_first_try_again_is_after_ten_seconds_whatever_waited(
+    win, monkeypatch, results
+) -> None:
+    """The pause had grown to minutes over what is owed to the last event."""
+    fakes = _uploads(win, monkeypatch)
+    fakes["upload_finish_times"].side_effect = ValueError("Connection error: down")
+    win._upload_finish_stream()
+    _run_uploads(win)
+    win._edit_token.setText("the next event")
+    for _ in range(4):
+        win._check_resend(resend.FINISH)
+    win._upload_finish_stream()
+    _run_uploads(win)
+    assert win._resend_retry[resend.FINISH].interval() == 10_000
+
+
 def test_a_try_again_goes_as_the_one_the_site_did_not_answer(
     win, monkeypatch, results
 ) -> None:
