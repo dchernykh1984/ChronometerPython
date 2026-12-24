@@ -48,10 +48,12 @@ Facts about the program are from its code on 2026-12-14 (main 6524a65).
      too. An upload carrying the recorded number changes nothing here; since 2026-12-24 one the site did not
      answer is tried again whatever its number (`specs/app/chronometer.md`, "Site exchange");
   4. with the stream's next revision and the lines of the file its last upload read (the path of condition 1) as
-     they are, read in the worker as today's upload reads them; a file that is missing or unreadable waits for the
-     next try, and so does an empty one unless the last successful upload was itself empty (its line count kept
-     with `sent_*`) -- a file emptied on purpose carries the new number like any other, and a re-send never
-     empties the site's stream on its own. A worker that finds nothing to send answers so, and nothing is sent:
+     they are, read in the worker as today's upload reads them -- but a try the site did not answer goes again at
+     the revision and with the lines it had, while the number and the target are the same (since 2026-12-24); a
+     file that is missing or unreadable waits for the next try, and so does an empty one unless the last successful
+     upload was itself empty (its line count kept with `sent_*`) -- a file emptied on purpose carries the new number
+     like any other, and a re-send never empties the site's stream on its own. A worker that finds nothing to send
+     answers so, and nothing is sent:
      the number the site is known to hold, cleared as the try began, is set back (code review 1), so a priority set
      back to it sends nothing more. An answer delivered after the close starts no upload (code review 2).
 - **Each answer** for a stream runs the check again: a success sends at once what the check finds -- a priority
