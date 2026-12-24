@@ -104,9 +104,10 @@ def kept_path(path: str) -> str:
 
 def same_file(first: str, second: str) -> bool:
     """Two spellings of one file, as the config would read them back, case aside as
-    Windows and macOS put it aside; an empty path is no file."""
-    kept = kept_path(first)
-    return bool(kept) and kept.casefold() == kept_path(second).casefold()
+    Windows and macOS put it aside, from the program's folder or whole; an empty path is
+    no file."""
+    one, other = (str(app_path(kept_path(path))).casefold() for path in (first, second))
+    return bool(kept_path(first)) and one == other
 
 
 def read_file_lines(path: str) -> list[str]:
