@@ -1831,15 +1831,18 @@ class MainWindow(QMainWindow):
     def _check_resend(self, stream: str) -> None:
         """Send the stream again when its last upload did not arrive, or carried a
         number that is not the current one: to that upload's target only, none of its
-        uploads in flight."""
+        uploads in flight. One owed elsewhere is asked of again later: a site field is
+        another only while it is being edited."""
         target = None if self._filling_http else self._site_target(stream)
-        if target is None:
-            return
-        here = resend.digest(*target)
+        here = resend.digest(*target) if target else ""
         busy = self._in_flight[stream] > 0
-        if resend.wants_resend(self._http_cfg, stream, here, self._priority(), busy):
+        if target and resend.wants_resend(
+            self._http_cfg, stream, here, self._priority(), busy
+        ):
             self._resend_retry[stream].stop()
             self._upload_stream(stream, again=True)
+        elif self._http_cfg.get(f"owed_{stream}") and not busy:
+            self._arm_resend(stream)
 
     def _arm_resend(self, stream: str) -> None:
         """A try that failed: the check runs again after a growing pause, never at

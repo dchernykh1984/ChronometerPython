@@ -310,6 +310,25 @@ def test_a_groups_start_whose_upload_failed_goes_again_after_the_pause(
     assert not retry.isActive()
 
 
+def test_a_pause_that_ends_while_a_site_field_is_edited_is_not_the_last(
+    win, monkeypatch, results
+) -> None:
+    fakes = _uploads(win, monkeypatch)
+    fakes["upload_finish_times"].side_effect = ValueError("Connection error: down")
+    win._upload_finish_stream()
+    _run_uploads(win)
+    token = win._http_cfg["token"]
+    for being_edited in (token + "x", ""):
+        win._http_cfg["token"] = being_edited
+        win._resend_retry[resend.FINISH].stop()
+        win._check_resend(resend.FINISH)
+        win._start_upload.assert_not_called()
+        assert win._resend_retry[resend.FINISH].isActive()
+    win._http_cfg["token"] = token
+    win._check_resend(resend.FINISH)
+    assert win._start_upload.call_count == 1
+
+
 def test_an_upload_not_answered_before_the_close_goes_at_the_next_start(
     win, monkeypatch, tmp_path, results
 ) -> None:
