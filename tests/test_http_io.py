@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import json
+import urllib.error
+from email.message import Message
 
 import pytest
 
@@ -84,6 +86,30 @@ def test_http_error_raises_valueerror(monkeypatch) -> None:
     monkeypatch.setattr(http_io.urllib.request, "urlopen", _boom)
     with pytest.raises(ValueError, match="409"):
         http_io.upload_finish_times("https://s", "t", "d", [], 1)
+
+
+@pytest.mark.parametrize(
+    ("code", "body", "said"),
+    [
+        (409, '{"detail": "A newer snapshot is stored"}', "A newer snapshot is stored"),
+        (401, '{"detail": "Invalid competition_token"}', "Invalid competition_token"),
+        (422, '{"detail": [{"msg": "revision"}]}', "Said no"),  # a validation's list
+        (502, "<html>Bad gateway</html>", "Said no"),
+    ],
+)
+def test_a_refusal_is_said_in_the_sites_own_words(
+    monkeypatch, code, body, said
+) -> None:
+    def _refuse(req, timeout=10):
+        answer = io.BytesIO(body.encode())
+        raise urllib.error.HTTPError(req.full_url, code, "Said no", Message(), answer)
+
+    monkeypatch.setattr(http_io.urllib.request, "urlopen", _refuse)
+    with pytest.raises(ValueError) as refused:
+        http_io.upload_finish_times("https://s", "t", "d", [], 1)
+    assert str(refused.value) == f"HTTP {code}: {said}"
+    conflict = isinstance(refused.value, http_io.RevisionConflictError)
+    assert conflict is (code == 409)
 
 
 def test_url_error_raises_valueerror(monkeypatch) -> None:

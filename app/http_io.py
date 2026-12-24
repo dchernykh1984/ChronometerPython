@@ -20,6 +20,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from http import HTTPStatus
 from typing import Any
 
 from app.models import PRIORITY_DEFAULT, one_line
@@ -113,17 +114,35 @@ def _get_json(site_url: str, path: str, token: str) -> Any:
     return _answer(url)
 
 
+class RevisionConflictError(ValueError):
+    """The site refused an upload with 409: it holds a later one of this device id."""
+
+
+def _site_reason(exc: urllib.error.HTTPError) -> str:
+    """The site's own words for a refusal (its JSON ``detail``), else the status."""
+    try:
+        detail = json.loads(exc.read().decode("utf-8")).get("detail")
+    except OSError, http.client.HTTPException, ValueError, AttributeError:
+        detail = None
+    return detail if isinstance(detail, str) and detail else exc.reason
+
+
 def _answer(request: str | urllib.request.Request) -> Any:
     """Send one request to the site; the JSON it answers with.
 
     Raises:
-        ValueError: on HTTP error, network/timeout error, or an invalid response.
+        RevisionConflictError: on HTTP 409.
+        ValueError: on another HTTP error, network/timeout error, or an invalid
+            response.
     """
     try:
         with urllib.request.urlopen(request, timeout=10) as resp:  # noqa: S310
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        raise ValueError(f"HTTP {exc.code}: {exc.reason}") from exc
+        message = f"HTTP {exc.code}: {_site_reason(exc)}"
+        if exc.code == HTTPStatus.CONFLICT:
+            raise RevisionConflictError(message) from exc
+        raise ValueError(message) from exc
     except urllib.error.URLError as exc:
         raise ValueError(f"Connection error: {exc.reason}") from exc
     except (OSError, http.client.HTTPException) as exc:  # e.g. a timeout mid-answer

@@ -57,6 +57,7 @@ from app.connectors.boards import many as board_picks
 from app.connectors.boards import scan as board_scan
 from app.device_files import side_file, sidecar_of
 from app.http_io import (
+    RevisionConflictError,
     fetch_groups,
     fetch_start_list,
     upload_finish_times,
@@ -117,6 +118,13 @@ _TOOL_MS = 60_000
 
 # A re-send's worker found nothing to send: its file missing, unreadable or empty.
 _NOTHING_TO_SEND = object()
+
+# Said after a 409, two lines that fit the log: the site holds a later file of this
+# device than any sent here.
+_SAME_DEVICE_ID = (
+    "another computer, or a copy of this folder, has sent under this Device ID.",
+    "Press Generate beside it: the next save sends this file too, both are kept.",
+)
 
 
 class _Worker(QThread):
@@ -1908,6 +1916,11 @@ class MainWindow(QMainWindow):
             return
         if isinstance(result, Exception):
             self._append_log(f"  site upload error: {result}")
+            # One refused behind a later upload of this window met no other computer.
+            latest = self._http_cfg.get(f"rev_{stream}") == str(rev)
+            if latest and isinstance(result, RevisionConflictError):
+                for line in _SAME_DEVICE_ID:
+                    self._append_log(f"  {line}")
             self._arm_resend(stream)
             return
         stored, lines = cast("tuple[int, int]", result)
