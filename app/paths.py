@@ -51,7 +51,8 @@ def portable_path(picked: str) -> str:
 def compared(path: str) -> str:
     """A path as two spellings of it compare: from :func:`base_dir` when it lies inside,
     however it is kept, case aside as Windows and macOS put it aside."""
-    home = f"{_composed(base_dir()).as_posix()}/".casefold()
+    folder = _composed(base_dir()).as_posix().rstrip("/")  # a drive's root ends in one
+    home = f"{folder}/".casefold()
     return _composed(app_path(path)).as_posix().casefold().removeprefix(home)
 
 
