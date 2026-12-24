@@ -112,3 +112,7 @@ def test_the_other_files_own_path_is_refused_however_it_is_spelt(
     )
     win._on_select_results_file()
     assert win._edit_results_file.text() == "data/results.txt"
+    # Whole, as a config saved before the picked files were kept from the folder has it.
+    win._edit_groups_file.setText(str(race_dir / "data/groups.txt"))
+    win._on_select_results_file()
+    assert win._edit_results_file.text() == "data/results.txt"
