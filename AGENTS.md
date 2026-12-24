@@ -31,7 +31,8 @@ current working directory in development. Every data file is resolved against
 it, so one copied folder per event keeps its own settings, results and counters.
 Use `app_path()` at file I/O boundaries: relative paths are based on this folder,
 absolute paths stay unchanged, and config values keep their original spelling; a file
-picked in a dialog inside this folder is kept from it (`portable_path`).
+picked in a dialog inside this folder is kept from it (`portable_path`), and two
+spellings of a path compare by `compared`.
 Finder may launch a macOS app with `/` as its working directory.
 
 - `data/groupsList.txt` - group list plus the two file paths, positional format.
