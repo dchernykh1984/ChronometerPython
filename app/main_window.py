@@ -1982,6 +1982,7 @@ class MainWindow(QMainWindow):
         resend.upload_starts(self._http_cfg, stream, priority)  # both saved just below
         if not again:  # a re-send that finds nothing to send owes no more than before
             resend.upload_waits(self._http_cfg, stream, here)
+            self._resend_pause[stream] = None  # a mark's own tries begin at 10 s
         before = self._unanswered.pop(stream, None)
         if not again or (
             before and (before.digest, before.priority) != (here, priority)
