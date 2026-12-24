@@ -14,7 +14,7 @@ import pytest
 from app import main_window as mw
 from app import priority_resend as resend
 from app import sources_config as sources
-from app.models import save_config
+from app.models import load_http_config, save_config, save_http_config
 from app.priority_resend import Sent
 
 
@@ -282,6 +282,84 @@ def test_a_number_changed_before_a_restart_is_sent_at_start(
     finally:
         window._sidecar_timer.stop()
         window.deleteLater()
+
+
+# -- an upload that did not arrive --------------------------------------------------
+
+
+def test_a_groups_start_whose_upload_failed_goes_again_after_the_pause(
+    win, monkeypatch, tmp_path
+) -> None:
+    """Nothing else would send it: no mark goes to the groups stream."""
+    (tmp_path / "groups.txt").write_text("M40#0 10:0:0.000#\n", encoding="utf-8")
+    fakes = _uploads(win, monkeypatch)
+    groups = fakes["upload_group_times"]
+    groups.side_effect = ValueError("Connection error: down")
+    win._upload_group_stream()
+    _run_uploads(win)
+    win._start_upload.assert_not_called()  # not at once
+    retry = win._resend_retry[resend.GROUP]
+    assert (retry.isActive(), retry.interval()) == (True, 10_000)
+    retry.stop()
+    groups.side_effect = None  # the network is back
+    win._check_resend(resend.GROUP)  # the pause is over
+    _run_uploads(win)
+    assert groups.call_args.args[3:] == (["M40#0 10:0:0.000#"], 2)
+    win._check_resend(resend.GROUP)
+    win._start_upload.assert_not_called()  # it arrived
+    assert not retry.isActive()
+
+
+def test_an_upload_not_answered_before_the_close_goes_at_the_next_start(
+    win, monkeypatch, tmp_path, results
+) -> None:
+    config, kept = tmp_path / "groupsList.txt", str(tmp_path / "http_config.txt")
+    save_config(str(config), [], str(results), str(tmp_path / "groups.txt"))
+    monkeypatch.setattr(mw, "save_http_config", lambda cfg: save_http_config(cfg, kept))
+    _uploads(win, monkeypatch)
+    win._upload_finish_stream()  # its answer never comes
+    monkeypatch.setattr(mw, "load_http_config", lambda: load_http_config(kept))
+    monkeypatch.setattr(mw, "_CONFIG_PATH", str(config))
+    started: list[tuple] = []
+    monkeypatch.setattr(
+        mw.MainWindow, "_start_upload", lambda self, *a: started.append(a)
+    )
+    window = mw.MainWindow()
+    try:
+        assert len(started) == 1
+        started[0][1]((1, 1))  # and it is taken
+        assert load_http_config(kept)["owed_finish"] == ""
+        assert len(started) == 1
+    finally:
+        window._sidecar_timer.stop()
+        window.deleteLater()
+
+
+def test_a_refused_upload_is_not_tried_again(win, monkeypatch, results) -> None:
+    """Each try is a revision higher: it would pass, and replace, the later file the
+    site holds of another copy of this folder."""
+    fakes = _uploads(win, monkeypatch)
+    said = "HTTP 409: A newer snapshot (revision 9) is already stored"
+    fakes["upload_finish_times"].side_effect = mw.RevisionConflictError(said)
+    win._upload_finish_stream()
+    _run_uploads(win)
+    assert not win._resend_retry[resend.FINISH].isActive()
+    win._check_resend(resend.FINISH)
+    win._start_upload.assert_not_called()
+
+
+def test_the_last_upload_stays_owed_when_the_one_before_it_is_answered(
+    win, monkeypatch, results
+) -> None:
+    _uploads(win, monkeypatch)
+    win._upload_finish_stream()
+    win._upload_finish_stream()
+    first, last = (call.args[1] for call in win._start_upload.call_args_list)
+    win._start_upload.reset_mock()
+    last(ValueError("Connection error: timed out"))
+    win._start_upload.assert_not_called()
+    first((1, 1))  # the site answers again
+    assert win._start_upload.call_count == 1
 
 
 # -- the sidecars -------------------------------------------------------------------

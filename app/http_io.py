@@ -114,7 +114,15 @@ def _get_json(site_url: str, path: str, token: str) -> Any:
     return _answer(url)
 
 
-class RevisionConflictError(ValueError):
+#: The refusals that mean "later": the same request may be let through the next time.
+_LATER = (HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.TOO_MANY_REQUESTS)
+
+
+class RefusedError(ValueError):
+    """The site understood the request and said no (4xx): it would say it again."""
+
+
+class RevisionConflictError(RefusedError):
     """The site refused an upload with 409: it holds a later one of this device id."""
 
 
@@ -132,6 +140,7 @@ def _answer(request: str | urllib.request.Request) -> Any:
 
     Raises:
         RevisionConflictError: on HTTP 409.
+        RefusedError: on another 4xx but those that mean "later" (408, 429).
         ValueError: on another HTTP error, network/timeout error, or an invalid
             response.
     """
@@ -142,6 +151,8 @@ def _answer(request: str | urllib.request.Request) -> Any:
         message = f"HTTP {exc.code}: {_site_reason(exc)}"
         if exc.code == HTTPStatus.CONFLICT:
             raise RevisionConflictError(message) from exc
+        if exc.code < HTTPStatus.INTERNAL_SERVER_ERROR and exc.code not in _LATER:
+            raise RefusedError(message) from exc
         raise ValueError(message) from exc
     except urllib.error.URLError as exc:
         raise ValueError(f"Connection error: {exc.reason}") from exc

@@ -125,8 +125,9 @@ frozen (on macOS the folder holding the `.app`), the working directory in develo
   open.
 - Results file and groups file: paths chosen in the UI (frozen by default), appended line by line.
 - `data/http_config.txt`: `site_url`, `token`, `device_id`, `point_number`, `priority`,
-  `rev_finish`, `rev_group`, and what each stream's last successful upload carried (`sent_finish`,
-  `sent_group`, `sent_priority_finish`, `sent_priority_group`), as `key=value`. A device id is
+  `rev_finish`, `rev_group`, what each stream's last successful upload carried (`sent_finish`,
+  `sent_group`, `sent_priority_finish`, `sent_priority_group`), and where one the site has not
+  answered goes (`owed_finish`, `owed_group`), as `key=value`. A device id is
   generated on first use; the priority is 50 unless set, and a value that is no whole number of
   1-99 reads as 50 with a line in the action log. An older version that opens the folder writes
   the file with its own keys: the priority is 50 there again, and the sidecars name the old number
@@ -172,6 +173,14 @@ Only when the site URL, token and device id are all set; otherwise nothing is se
   `POST /api/v1/finish-times/` (point 0) or `POST /api/v1/remote-points/` (point N), with the
   device id and an increasing `client_revision` (`rev_finish`).
 - "Save group" sends the whole groups file to `POST /api/v1/group-times/` (`rev_group`).
+- An upload the site did not answer -- no network, a 5xx, a 408 or a 429, the window closed
+  meanwhile -- is tried again by itself, after 10 s, the pause doubling up to 5 minutes, and at
+  the next start, until the site answers it or a later one of its stream: the lines of its file as
+  they are then, with the stream's next revision, to the same site, token, device id, point and
+  file only. One the site refused (any other 4xx) is not: each try is a revision higher, and would
+  pass, and replace, a later file the site holds. The log gives the refusal in the site's own
+  words, and for a 409 of the last upload sent, another computer or a copy of the folder sending
+  under the same device id, says to press Generate.
 - Every upload carries the device's priority, "Priority" beside the point in the site's box: a
   whole number 1-99, a smaller one trusted more, 50 by default (spec 004). A change of it is sent
   by itself 2 s after the last change -- and at start, and after each answer -- for each stream
@@ -179,7 +188,7 @@ Only when the site URL, token and device id are all set; otherwise nothing is se
   carried another number, or one unknown since an upload carrying another started, none of its
   uploads in flight: the lines of that file as they are, with the stream's next revision. A file
   missing or unreadable waits, and so does an empty one unless the last upload was empty; a failed
-  try waits 10 s, doubling up to 5 minutes, never at once. A re-send that finds nothing to send
+  try is tried again as any upload is, never at once. A re-send that finds nothing to send
   leaves the number the site is known to hold as it was. A change of the device id or the point is
   not sent by itself: the next mark carries it.
 - "Get groups" reads group names from `GET /api/v1/participants/` and replaces the list.

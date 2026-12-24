@@ -112,6 +112,23 @@ def test_a_refusal_is_said_in_the_sites_own_words(
     assert conflict is (code == 409)
 
 
+@pytest.mark.parametrize(
+    ("code", "refused"),
+    [(400, True), (401, True), (409, True), (408, False), (429, False), (502, False)],
+)
+def test_a_no_is_a_refusal_and_a_later_is_not(monkeypatch, code, refused) -> None:
+    """What is refused is not sent again by itself; a busy or a broken site is asked
+    again."""
+
+    def _answer(req, timeout=10):
+        raise urllib.error.HTTPError(req.full_url, code, "No", Message(), None)
+
+    monkeypatch.setattr(http_io.urllib.request, "urlopen", _answer)
+    with pytest.raises(ValueError) as error:
+        http_io.upload_finish_times("https://s", "t", "d", [], 1)
+    assert isinstance(error.value, http_io.RefusedError) is refused
+
+
 def test_url_error_raises_valueerror(monkeypatch) -> None:
     import urllib.error
 

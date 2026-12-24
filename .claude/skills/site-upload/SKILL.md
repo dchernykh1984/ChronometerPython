@@ -41,10 +41,12 @@ Two consequences worth knowing:
   upload happens when the record is saved (`S`, `Save All and Clear`,
   `Save+Shift`, `DSQ`, or the automatic shift), which is what appends the line
   to the file.
-- **Nothing is pushed at startup**, and a failed upload is never retried on its
-  own. Because every upload is a full snapshot, the next successful save
-  catches up everything written before it - including records made while the
-  token was still empty.
+- **An upload the site did not answer is tried again on its own** - after 10 s,
+  the pause doubling up to 5 minutes, and at the next start - to the same site,
+  token, device id, point and file. One the site refused (a 4xx) is not. Because
+  every upload is a full snapshot, the next successful save catches up
+  everything written before it - including records made while the token was
+  still empty.
 
 Finish uploads are debounced 400ms so a batch save is one request. Uploads run
 on a `QThread` (`_UploadWorker`); `closeEvent` waits for them.
@@ -57,7 +59,8 @@ else surfaces it:
 - `site: uploaded N item(s)` - the server stored N. N is the number of lines in
   the whole file, not the number of new records.
 - `site upload error: Connection error: ...` - offline. The record is safely in
-  the file; the next successful save re-sends everything.
+  the file; the upload is tried again on its own, and any save re-sends
+  everything.
 - `site upload error: HTTP 409` - the server holds a newer revision for this
   `device_id` than the one just sent. Normally means the folder was copied or
   restored with a counter behind what that device already sent. Generate a new

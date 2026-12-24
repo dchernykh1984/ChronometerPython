@@ -1,13 +1,18 @@
-"""When a stream goes to the site again because the device's priority changed.
+"""When a stream goes to the site again by itself: its last upload did not arrive, or
+the device's priority changed.
+
+An upload the site did not answer -- no network, a server error, the program closed --
+goes again to the same target, after a pause and at the next start, until the site
+takes it or refuses it: a mark made last, or a group's start, has no next one to
+carry it. ``owed_<stream>`` in the site settings holds its target's digest meanwhile.
 
 Spec 004, research R2: a change of the priority is sent by itself, without waiting
 for the next mark -- but only to the target the stream was last sent to, only once
 the site's word on its last upload is known, only when the number differs from the
 one the stream last carried, and with the lines of the file its last upload read as
-they are. With the priority untouched nothing is sent that the program would not
-send without this feature. Qt-free: the window keeps the timers and calls these.
+they are. Qt-free: the window keeps the timers and calls these.
 
-What each stream's last successful upload carried lives in the site settings:
+What each stream's last successful upload carried lives in the site settings too:
 ``sent_<stream>`` -- its target's digest, its revision and its number of lines -- and
 ``sent_priority_<stream>``, empty while the site's number is unknown.
 """
@@ -61,6 +66,22 @@ def sent_of(cfg: dict[str, str], stream: str) -> Sent | None:
     return Sent(found, int(revision), int(lines))
 
 
+def upload_waits(cfg: dict[str, str], stream: str, target: str) -> None:
+    """An upload is on its way: the stream is owed to its target until the site answers
+    it or a later one."""
+    cfg[f"owed_{stream}"] = target
+
+
+def upload_answered(cfg: dict[str, str], stream: str, revision: int) -> bool:
+    """The site took an upload or refused it: with the stream's last one answered
+    nothing is owed. Refused lines are not tried again: each try is a revision higher,
+    and would pass, and replace, a later file the site holds. True for the last one."""
+    if cfg.get(f"rev_{stream}") != str(revision):
+        return False
+    cfg[f"owed_{stream}"] = ""
+    return True
+
+
 def upload_starts(cfg: dict[str, str], stream: str, priority: int) -> bool:
     """An upload carrying another number than the one the site is known to hold makes
     that number unknown until a success: a failure, a timeout the site did store or a
@@ -89,10 +110,15 @@ def upload_succeeded(
 def wants_resend(
     cfg: dict[str, str], stream: str, target: str, priority: int, in_flight: bool
 ) -> bool:
-    """The stream is to be sent again: it went to this very target last, none of its
-    uploads is in flight, and the number it carried differs or is unknown."""
+    """The stream is to be sent again, none of its uploads being in flight: the last one
+    to this very target is owed, or it arrived there last and the number it carried
+    differs or is unknown."""
+    if in_flight:
+        return False
+    if cfg.get(f"owed_{stream}") == target:
+        return True
     last = sent_of(cfg, stream)
-    if in_flight or last is None or last.digest != target:
+    if last is None or last.digest != target:
         return False
     return cfg.get(f"sent_priority_{stream}", "") != str(priority)
 
@@ -108,11 +134,11 @@ def file_lines(path: str) -> list[str] | None:
         return None
 
 
-def lines_to_send(lines: list[str] | None, last: Sent) -> list[str] | None:
+def lines_to_send(lines: list[str] | None, last: Sent | None) -> list[str] | None:
     """The file's lines to send again; None -- wait for the next try -- for a file
-    missing or unreadable, and for an empty one unless the last upload was empty too:
-    a re-send never empties the site's stream on its own."""
-    if lines is None or (not lines and last.lines):
+    missing or unreadable, and for an empty one unless the last upload that arrived was
+    empty too: a re-send never empties the site's stream on its own."""
+    if lines is None or (not lines and (last is None or last.lines)):
         return None
     return lines
 
