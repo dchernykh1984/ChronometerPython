@@ -87,7 +87,7 @@ from app.models import (
 )
 from app.models import kept_path as _kept
 from app.models import same_file as _same_file
-from app.paths import app_path
+from app.paths import app_path, portable_path
 from app.priority_resend import Sent
 from app.results_file import (
     ACTIONS,
@@ -1164,7 +1164,7 @@ class MainWindow(QMainWindow):
     def _on_select_start_protocol(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Start protocol file")
         if path:
-            self._edit_start_protocol.setText(path)
+            self._edit_start_protocol.setText(portable_path(path))
             self._on_start_protocol_path()
 
     def _reload_chip_map(self) -> None:
@@ -2294,6 +2294,7 @@ class MainWindow(QMainWindow):
         if self._chk_freeze.isChecked():
             return
         path, _ = QFileDialog.getSaveFileName(self, "Select results file")
+        path = path and portable_path(path)
         if path and not _same_file(path, self._edit_groups_file.text()):
             self._edit_results_file.setText(path)
         elif path:
@@ -2307,6 +2308,7 @@ class MainWindow(QMainWindow):
         if self._chk_freeze.isChecked():
             return
         path, _ = QFileDialog.getSaveFileName(self, "Select groups file")
+        path = path and portable_path(path)
         if path and not _same_file(path, self._edit_results_file.text()):
             self._edit_groups_file.setText(path)
         elif path:
