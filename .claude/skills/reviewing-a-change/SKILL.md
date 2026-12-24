@@ -41,8 +41,8 @@ change even though nothing in this repo will complain.
 **Does it change where data lives?** `app/paths.py:base_dir()` is what makes
 one copied folder per event work. A change that resolves a path against the
 current working directory instead would make two events share one file, and so would
-a file picked in a dialog inside the folder and kept with its whole path
-(`portable_path` keeps it from the folder).
+a file saved by its whole path: `portable_path` keeps it from the folder, out of
+it too, and only one on another drive or volume whole.
 
 **Are the reads still tolerant?** Files written by the older C++ chronometer
 turn up in cp1251; every reader tries utf-8, then cp1251, then latin-1. Do not
