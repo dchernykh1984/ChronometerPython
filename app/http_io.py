@@ -140,7 +140,8 @@ def _answer(request: str | urllib.request.Request) -> Any:
 
     Raises:
         RevisionConflictError: on HTTP 409.
-        RefusedError: on another 4xx but those that mean "later" (408, 429).
+        RefusedError: on another 4xx but those that mean "later" (408, 429), and on an
+            upload sent to an address that redirects.
         ValueError: on another HTTP error, network/timeout error, or an invalid
             response.
     """
@@ -148,6 +149,13 @@ def _answer(request: str | urllib.request.Request) -> Any:
         with urllib.request.urlopen(request, timeout=10) as resp:  # noqa: S310
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
+        if not isinstance(request, str) and exc.url != request.full_url:
+            # urllib follows a redirect with a GET: the file is lost on the way, and the
+            # site's answer blames the request.
+            to = urllib.parse.urlsplit(exc.url)
+            raise RefusedError(
+                f"the Site URL redirects to {to.scheme}://{to.netloc}: put that there"
+            ) from exc
         message = f"HTTP {exc.code}: {_site_reason(exc)}"
         if exc.code == HTTPStatus.CONFLICT:
             raise RevisionConflictError(message) from exc
