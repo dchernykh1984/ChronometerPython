@@ -122,7 +122,9 @@ frozen (on macOS the folder holding the `.app`), the working directory in develo
   there, as "Get groups" does with the groups the site sent; "Load race config" reads another one
   into the window and leaves this one as it is. Closing with groups or paths that differ from this
   file asks to save them first (Save, Discard or Cancel); one that cannot be saved keeps the window
-  open.
+  open. The two paths, and the start protocol's in `data/sources.txt`, are written from the program's
+  folder, out of it too (`../lists/start.txt`), so a folder copied for the next race uses its own files;
+  a file on another drive or volume keeps its whole path (the maintainer, 2026-12-24).
 - Results file and groups file: paths chosen in the UI (frozen by default), appended line by line.
 - `data/http_config.txt`: `site_url`, `token`, `device_id`, `point_number`, `priority`,
   `rev_finish`, `rev_group`, what each stream's last successful upload carried (`sent_finish`,

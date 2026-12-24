@@ -89,7 +89,7 @@ def test_files_picked_inside_the_folder_go_along_with_its_copy(
         win._on_select_start_protocol: win._edit_start_protocol,
     }
     inside, outside = (str(race_dir / "data/list"), str(race_dir.parent / "list"))
-    for folder, kept in ((inside, "data/list"), (outside, outside)):
+    for folder, kept in ((inside, "data/list"), (outside, "../list")):
         for n, (pick, field) in enumerate(pickers.items()):
             for dialog in ("getSaveFileName", "getOpenFileName"):
                 monkeypatch.setattr(
@@ -97,6 +97,28 @@ def test_files_picked_inside_the_folder_go_along_with_its_copy(
                 )
             pick()
             assert field.text() == f"{kept}{n}.txt"
+
+
+def test_paths_kept_whole_before_are_saved_from_the_folder(win, race_dir):
+    """Typed by hand, or by a version that kept them so: the same files, nothing to ask
+    about at the exit, and written from the folder at the next save."""
+    results, groups = f"{race_dir}/data/r.txt", f"{race_dir.parent}/lists/g.txt"
+    win._config_path = "data/groupsList.txt"
+    (race_dir / "data").mkdir(exist_ok=True)
+    (race_dir / win._config_path).write_text(
+        f"A\nconfigFiles\n{results}\n{groups}\n", encoding="utf-8"
+    )
+    win._load_config(win._config_path)
+    assert win._race_config_saved()
+    assert win._on_save_config()
+    assert load_config(win._config_path) == (["A"], "data/r.txt", "../lists/g.txt")
+    assert win._race_config_saved()
+    win._edit_start_protocol.setText(groups)
+    win._on_start_protocol_path()
+    assert win._sources["start_protocol"] == "../lists/g.txt"
+    # The upload's target is the file, not its spelling: what is owed still goes.
+    for whole, kept in ((results, "data/r.txt"), (groups, "../lists/g.txt")):
+        assert paths.compared(whole) == paths.compared(kept) == kept
 
 
 def test_the_other_files_own_path_is_refused_however_it_is_spelt(

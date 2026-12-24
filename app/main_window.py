@@ -1167,7 +1167,8 @@ class MainWindow(QMainWindow):
         return page
 
     def _on_start_protocol_path(self) -> None:
-        self._sources["start_protocol"] = self._edit_start_protocol.text().strip()
+        typed = self._edit_start_protocol.text().strip()
+        self._sources["start_protocol"] = portable_path(typed)
         self._save_sources()
         self._reload_chip_map()
 
@@ -2387,7 +2388,11 @@ class MainWindow(QMainWindow):
     def _race_config(self) -> tuple[list[str], str, str]:
         """The groups and the two file paths, as the race config file keeps them: the
         groups it was given, every one, not the dropdown that drops one once started."""
-        return list(self._race_groups), self._results_path(), self._groups_path()
+        return (
+            list(self._race_groups),
+            portable_path(self._results_path()),
+            portable_path(self._groups_path()),
+        )
 
     def _race_config_saved(self) -> bool:
         """The window's groups and paths are what the race config file read at the next
@@ -2400,7 +2405,9 @@ class MainWindow(QMainWindow):
         except OSError:
             return False
         here = (groups, _kept(results), _kept(group_starts))
-        return here == (kept, _kept(kept_results), _kept(kept_group_starts))
+        # One kept whole before is the same file: nothing to save for that alone.
+        there = (portable_path(_kept(p)) for p in (kept_results, kept_group_starts))
+        return here == (kept, *there)
 
     def _on_save_config(self) -> bool:
         """Keep the groups and the two file paths in the race config read at the next
