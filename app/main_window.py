@@ -1919,7 +1919,7 @@ class MainWindow(QMainWindow):
             return
         if isinstance(result, RefusedError):
             self._append_log(f"  site upload error: {result}")
-            last = resend.upload_answered(self._http_cfg, stream, rev)
+            last = resend.upload_refused(self._http_cfg, stream, rev)
             save_http_config(self._http_cfg)
             # One refused behind a later upload of this window met no other computer.
             if last and isinstance(result, RevisionConflictError):
