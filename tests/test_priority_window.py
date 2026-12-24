@@ -304,10 +304,53 @@ def test_a_groups_start_whose_upload_failed_goes_again_after_the_pause(
     groups.side_effect = None  # the network is back
     win._check_resend(resend.GROUP)  # the pause is over
     _run_uploads(win)
-    assert groups.call_args.args[3:] == (["M40#0 10:0:0.000#"], 2)
+    assert groups.call_args.args[3:] == (["M40#0 10:0:0.000#"], 1)
     win._check_resend(resend.GROUP)
     win._start_upload.assert_not_called()  # it arrived
     assert not retry.isActive()
+
+
+def test_a_try_again_goes_as_the_one_the_site_did_not_answer(
+    win, monkeypatch, results
+) -> None:
+    """At a revision higher each time, a laptop left without a network climbed past a
+    later file of its device id and replaced it, hours old."""
+    fakes = _uploads(win, monkeypatch)
+    finish = fakes["upload_finish_times"]
+    finish.side_effect = ValueError("Connection error: down")
+    win._upload_finish_stream()
+    for _ in range(3):
+        _run_uploads(win)
+        win._check_resend(resend.FINISH)
+        results.write_text("typed over by hand\n", encoding="utf-8")
+    _run_uploads(win)
+    went = [call.args[3:] for call in finish.call_args_list]
+    assert went == [(["7#0 10:0:1.000#finish#"], 1)] * 4
+    # Another number is another upload, and so is the next mark, of the file as it is.
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    _run_uploads(win)
+    assert finish.call_args.args[3:] == (["typed over by hand"], 2)
+    win._upload_finish_stream()
+    _run_uploads(win)
+    assert finish.call_args.args[3:] == (["typed over by hand"], 3)
+
+
+def test_a_file_waited_for_uses_no_revision_up(win, monkeypatch, results) -> None:
+    fakes = _uploads(win, monkeypatch)
+    _sent_before(win, lines=1)
+    results.rename(kept := results.with_name("kept"))  # the stick pulled out
+    win._spin_priority.setValue(2)
+    win._on_priority_settled()
+    for _ in range(3):
+        assert _run_uploads(win) == [mw._NOTHING_TO_SEND]
+        win._check_resend(resend.FINISH)
+    kept.rename(results)
+    _run_uploads(win)
+    assert fakes["upload_finish_times"].call_args.args[3:] == (
+        ["7#0 10:0:1.000#finish#"],
+        1,
+    )
 
 
 def test_a_pause_that_ends_while_a_site_field_is_edited_is_not_the_last(

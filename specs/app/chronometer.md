@@ -175,13 +175,13 @@ Only when the site URL, token and device id are all set; otherwise nothing is se
 - "Save group" sends the whole groups file to `POST /api/v1/group-times/` (`rev_group`).
 - An upload the site did not answer -- no network, a 5xx, a 408 or a 429, the window closed
   meanwhile -- is tried again by itself, after 10 s, the pause doubling up to 5 minutes, and at
-  the next start, until the site answers it or a later one of its stream: the lines of its file as
-  they are then, with the stream's next revision, to the same site, token, device id, point and
-  file only. One the site refused (any other 4xx) is not, by a start or a changed priority either,
-  until an upload arrives: each try is a revision higher, and would pass, and replace, a later file
-  the site holds. The log gives the refusal in the site's own words, and for a 409 of the last
-  upload sent, another computer or a copy of the folder sending under the same device id, says to
-  press Generate.
+  the next start, until the site answers it or a later one of its stream: the same lines at the
+  same revision while the window stays open, at a start the lines of its file as they are then with
+  the stream's next revision, to the same site, token, device id, point and file only. One the site
+  refused (any other 4xx) is not, by a start or a changed priority either, until an upload arrives:
+  a try a revision higher would pass, and replace, a later file the site holds. The log gives the
+  refusal in the site's own words, and for a 409 of the last upload sent, another computer or a
+  copy of the folder sending under the same device id, says to press Generate.
 - Every upload carries the device's priority, "Priority" beside the point in the site's box: a
   whole number 1-99, a smaller one trusted more, 50 by default (spec 004). A change of it is sent
   by itself 2 s after the last change -- and at start, and after each answer -- for each stream

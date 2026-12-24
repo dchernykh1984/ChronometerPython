@@ -172,6 +172,7 @@ class MainWindow(QMainWindow):
         self._closing = False  # an answer delivered after the close starts no upload
         self._in_flight = dict.fromkeys(resend.STREAMS, 0)
         self._resend_pause: dict[str, float | None] = dict.fromkeys(resend.STREAMS)
+        self._unanswered: dict[str, resend.Unanswered] = {}
         self._resend_timer = QTimer(self)
         self._resend_timer.setSingleShot(True)
         self._resend_timer.timeout.connect(self._on_priority_settled)
@@ -1844,9 +1845,11 @@ class MainWindow(QMainWindow):
         elif self._http_cfg.get(f"owed_{stream}") and not busy:
             self._arm_resend(stream)
 
-    def _arm_resend(self, stream: str) -> None:
+    def _arm_resend(self, stream: str, tried: resend.Unanswered | None = None) -> None:
         """A try that failed: the check runs again after a growing pause, never at
         once, so a laptop off the network does not loop."""
+        if tried and self._http_cfg.get(f"rev_{stream}") == str(tried.revision):
+            self._unanswered[stream] = tried  # the stream's last, no later one gone
         pause = resend.next_pause(self._resend_pause[stream])
         self._resend_pause[stream] = pause
         self._resend_retry[stream].start(int(pause * 1000))
@@ -1903,12 +1906,15 @@ class MainWindow(QMainWindow):
         target: str,
         rev: int,
         priority: int,
-        known: str = "",
+        known: str,
+        carried: list[list[str]],
     ) -> None:
         """An upload's answer: what it carried recorded from its own values, then the
         check run again -- at once after a success, after a pause after a failure, and
         not at all after a refusal."""
         self._in_flight[stream] -= 1
+        lines = carried[0] if carried else None
+        tried = resend.Unanswered(target, priority, rev, lines)
         if result is _NOTHING_TO_SEND:
             key = f"sent_priority_{stream}"
             if known and not self._in_flight[stream] and not self._http_cfg.get(key):
@@ -1918,7 +1924,7 @@ class MainWindow(QMainWindow):
                 f"  site: the {stream} stream waits: its file is missing, unreadable "
                 "or empty"
             )
-            self._arm_resend(stream)
+            self._arm_resend(stream, tried)
             return
         if isinstance(result, RefusedError):
             self._append_log(f"  site upload error: {result}")
@@ -1931,12 +1937,12 @@ class MainWindow(QMainWindow):
             return
         if isinstance(result, Exception):
             self._append_log(f"  site upload error: {result}")
-            self._arm_resend(stream)
+            self._arm_resend(stream, tried)
             return
-        stored, lines = cast("tuple[int, int]", result)
+        stored, n_lines = cast("tuple[int, int]", result)
         self._append_log(f"  site: uploaded {stored} item(s), priority {priority}")
         resend.upload_answered(self._http_cfg, stream, rev)
-        done = Sent(target, rev, lines)
+        done = Sent(target, rev, n_lines)
         if resend.upload_succeeded(self._http_cfg, stream, done, priority):
             save_http_config(self._http_cfg)
         self._resend_pause[stream] = None
@@ -1959,9 +1965,10 @@ class MainWindow(QMainWindow):
 
     def _upload_stream(self, stream: str, again: bool = False) -> None:
         """Push the stream's file with the device's priority, read in the worker. Sent
-        ``again`` by itself, the file its last upload read goes as it is now: nothing
-        when it is missing or unreadable, or empty while the last upload that arrived
-        was not (spec 004, research R2)."""
+        ``again`` by itself, a try the site did not answer goes as it went; else the
+        file its last upload read goes as it is now: nothing when it is missing or
+        unreadable, or empty while the last upload that arrived was not (spec 004,
+        research R2)."""
         target = None if self._closing else self._site_target(stream)
         if target is None:
             return
@@ -1973,18 +1980,25 @@ class MainWindow(QMainWindow):
         resend.upload_starts(self._http_cfg, stream, priority)  # both saved just below
         if not again:  # a re-send that finds nothing to send owes no more than before
             resend.upload_waits(self._http_cfg, stream, here)
-        rev = self._next_revision(
-            "rev_group" if stream == resend.GROUP else "rev_finish"
-        )
+        before = self._unanswered.pop(stream, None)
+        if not again or (
+            before and (before.digest, before.priority) != (here, priority)
+        ):
+            before = None
+        rev = before.revision if before else self._next_revision(f"rev_{stream}")
+        carried: list[list[str]] = []
 
         def send() -> object:
-            if not again:
+            if before and before.lines is not None:
+                lines = before.lines
+            elif not again:
                 lines = read_file_lines(path)
             else:
                 found = resend.lines_to_send(resend.file_lines(path), last)
                 if found is None:
                     return _NOTHING_TO_SEND
                 lines = found
+            carried.append(lines)
             if stream == resend.GROUP:
                 stored = upload_group_times(
                     site, token, device, lines, rev, priority=priority
@@ -2003,7 +2017,7 @@ class MainWindow(QMainWindow):
         self._start_upload(
             send,
             lambda result: self._on_uploaded(
-                result, stream, here, rev, priority, known
+                result, stream, here, rev, priority, known, carried
             ),
         )
 

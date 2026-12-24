@@ -43,7 +43,8 @@ Two consequences worth knowing:
   to the file.
 - **An upload the site did not answer is tried again on its own** - after 10 s,
   the pause doubling up to 5 minutes, and at the next start - to the same site,
-  token, device id, point and file. One the site refused (a 4xx) is not. Because
+  token, device id, point and file, with the revision it had while the window
+  stays open. One the site refused (a 4xx) is not. Because
   every upload is a full snapshot, the next successful save catches up
   everything written before it - including records made while the token was
   still empty.
