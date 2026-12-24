@@ -1968,8 +1968,8 @@ class MainWindow(QMainWindow):
     def _upload_stream(self, stream: str, again: bool = False) -> None:
         """Push the stream's file with the device's priority, read in the worker. Sent
         ``again`` by itself, a try the site did not answer goes as it went; else the
-        file its last upload read goes as it is now: nothing when it is missing or
-        unreadable, or empty while the last upload that arrived was not (spec 004,
+        file goes as it is now: nothing when it is missing or unreadable, nor again
+        when it is empty while the last upload that arrived was not (spec 004,
         research R2)."""
         target = None if self._closing else self._site_target(stream)
         if target is None:
@@ -1993,10 +1993,10 @@ class MainWindow(QMainWindow):
         def send() -> object:
             if before and before.lines is not None:
                 lines = before.lines
-            elif not again:
-                lines = read_file_lines(path)
             else:
-                found = resend.lines_to_send(resend.file_lines(path), last)
+                found = resend.file_lines(path)
+                if again:
+                    found = resend.lines_to_send(found, last)
                 if found is None:
                     return _NOTHING_TO_SEND
                 lines = found

@@ -188,10 +188,10 @@ Only when the site URL, token and device id are all set; otherwise nothing is se
   whose last successful upload went to the current site, token, device id, point and file and
   carried another number, or one unknown since an upload carrying another started, none of its
   uploads in flight: the lines of that file as they are, with the stream's next revision. A file
-  missing or unreadable waits, and so does an empty one unless the last upload was empty; a failed
-  try is tried again as any upload is, never at once. A re-send that finds nothing to send
-  leaves the number the site is known to hold as it was. A change of the device id or the point is
-  not sent by itself: the next mark carries it.
+  missing or unreadable waits, as it does for any upload, and so does an empty one unless the last
+  upload was empty; a failed try is tried again as any upload is, never at once. A re-send that
+  finds nothing to send leaves the number the site is known to hold as it was. A change of the
+  device id or the point is not sent by itself: the next mark carries it.
 - "Get groups" reads group names from `GET /api/v1/participants/` and replaces the list.
 - A correction in the Crossings tab uploads the whole results file as a write does.
 - "Download start protocol from the site" reads `GET /api/v1/start-list/`, the lines every device
