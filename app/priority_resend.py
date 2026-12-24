@@ -74,12 +74,21 @@ def upload_waits(cfg: dict[str, str], stream: str, target: str) -> None:
 
 def upload_answered(cfg: dict[str, str], stream: str, revision: int) -> bool:
     """The site took an upload or refused it: with the stream's last one answered
-    nothing is owed. Refused lines are not tried again: each try is a revision higher,
-    and would pass, and replace, a later file the site holds. True for the last one."""
+    nothing is owed. True for the last one."""
     if cfg.get(f"rev_{stream}") != str(revision):
         return False
     cfg[f"owed_{stream}"] = ""
     return True
+
+
+def upload_refused(cfg: dict[str, str], stream: str, revision: int) -> bool:
+    """Refused lines are not tried again, by a start or a changed priority either, until
+    an upload arrives: each such try is a revision higher, and would pass, and replace,
+    a later file the site holds. True for the stream's last upload."""
+    last = upload_answered(cfg, stream, revision)
+    if last:
+        cfg[f"sent_{stream}"] = ""
+    return last
 
 
 def upload_starts(cfg: dict[str, str], stream: str, priority: int) -> bool:

@@ -341,6 +341,9 @@ def test_a_refused_upload_is_not_tried_again(win, monkeypatch, results) -> None:
     fakes = _uploads(win, monkeypatch)
     said = "HTTP 409: A newer snapshot (revision 9) is already stored"
     fakes["upload_finish_times"].side_effect = mw.RevisionConflictError(said)
+    _sent_before(win)
+    win._spin_priority.setValue(2)  # unknown to the site now, and no reason to send
+    win._resend_timer.stop()
     win._upload_finish_stream()
     _run_uploads(win)
     assert not win._resend_retry[resend.FINISH].isActive()
