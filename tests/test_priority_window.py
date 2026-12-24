@@ -353,6 +353,21 @@ def test_a_file_waited_for_uses_no_revision_up(win, monkeypatch, results) -> Non
     )
 
 
+def test_a_file_missing_as_its_upload_reads_it_never_empties_the_stream(
+    win, monkeypatch, results
+) -> None:
+    fakes = _uploads(win, monkeypatch)
+    _sent_before(win, lines=1)
+    results.rename(kept := results.with_name("kept"))  # gone right after the write
+    win._upload_finish_stream()
+    assert _run_uploads(win) == [mw._NOTHING_TO_SEND]
+    fakes["upload_finish_times"].assert_not_called()
+    kept.rename(results)
+    win._check_resend(resend.FINISH)  # the pause is over
+    _run_uploads(win)
+    assert fakes["upload_finish_times"].call_args.args[3] == ["7#0 10:0:1.000#finish#"]
+
+
 def test_a_pause_that_ends_while_a_site_field_is_edited_is_not_the_last(
     win, monkeypatch, results
 ) -> None:
