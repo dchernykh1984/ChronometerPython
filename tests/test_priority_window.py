@@ -384,12 +384,18 @@ def test_a_file_missing_as_its_upload_reads_it_never_empties_the_stream(
     assert fakes["upload_finish_times"].call_args.args[3] == ["7#0 10:0:1.000#finish#"]
 
 
+@pytest.mark.parametrize("what_failed", ["a mark", "a priority changed"])
 def test_a_pause_that_ends_while_a_site_field_is_edited_is_not_the_last(
-    win, monkeypatch, results
+    win, monkeypatch, results, what_failed
 ) -> None:
     fakes = _uploads(win, monkeypatch)
     fakes["upload_finish_times"].side_effect = ValueError("Connection error: down")
-    win._upload_finish_stream()
+    if what_failed == "a mark":
+        win._upload_finish_stream()
+    else:
+        _sent_before(win)
+        win._spin_priority.setValue(2)
+        win._on_priority_settled()
     _run_uploads(win)
     token = win._http_cfg["token"]
     for being_edited in (token + "x", ""):
