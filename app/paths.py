@@ -7,6 +7,7 @@ the current working directory, exactly as the original relative paths were.
 
 from __future__ import annotations
 
+import posixpath
 import sys
 import unicodedata
 from pathlib import Path
@@ -38,22 +39,29 @@ def app_path(*parts: str) -> Path:
     return base_dir().joinpath(*parts)
 
 
-def portable_path(picked: str) -> str:
-    """A path picked in a dialog as the settings keep it: from :func:`base_dir` when it
-    lies inside, so a copied folder uses its own file and not the original's."""
-    path, home = Path(picked).resolve(), _composed(base_dir().resolve())
-    for folder in (path, *path.parents):
-        if _composed(folder) == home:
-            return path.relative_to(folder).as_posix()
-    return picked
+def portable_path(kept: str) -> str:
+    """A path as the settings keep it: from :func:`base_dir`, out of it too (``../``),
+    so a copied folder, alone or with what lies beside it, uses its own files and not
+    the original's. Whole where the two share no folder: another drive or volume."""
+    if not Path(kept).is_absolute():
+        return kept
+    path, home = Path(kept).resolve(), base_dir().resolve()
+    for up, folder in enumerate((home, *home.parents)):
+        if up and folder == folder.parent and not folder.drive:
+            break  # nothing but "/" in common, and every volume hangs there
+        for within in (path, *path.parents):
+            if _composed(within) == _composed(folder):
+                return Path(*[".."] * up, path.relative_to(within)).as_posix()
+    return kept
 
 
 def compared(path: str) -> str:
-    """A path as two spellings of it compare: from :func:`base_dir` when it lies inside,
-    however it is kept, case aside as Windows and macOS put it aside."""
-    folder = _composed(base_dir()).as_posix().rstrip("/")  # a drive's root ends in one
-    home = f"{folder}/".casefold()
-    return _composed(app_path(path)).as_posix().casefold().removeprefix(home)
+    """A path as two spellings of it compare: from :func:`base_dir`, however it is kept,
+    case aside as Windows and macOS put it aside."""
+    whole, home = (
+        _composed(each).as_posix().casefold() for each in (app_path(path), base_dir())
+    )
+    return posixpath.relpath(whole, home)
 
 
 def _composed(path: Path) -> Path:
