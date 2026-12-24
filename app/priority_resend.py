@@ -43,6 +43,18 @@ class Sent:
     lines: int
 
 
+@dataclass(frozen=True)
+class Unanswered:
+    """A try the site did not answer, for the next one to go as it went: a revision
+    higher each time would pass, and replace, a later file the site holds by then. No
+    lines when there were none to send."""
+
+    digest: str
+    priority: int
+    revision: int
+    lines: list[str] | None
+
+
 def digest(site: str, token: str, device_id: str, path: str, point: int | None) -> str:
     """The target a stream goes to, as one value: the site, the token, the device id,
     the point (the results stream only) and the file, compared as the program compares
