@@ -352,6 +352,44 @@ def test_a_try_again_goes_as_the_one_the_site_did_not_answer(
     assert finish.call_args.args[3:] == (["typed over by hand"], 3)
 
 
+def test_a_try_kept_for_one_token_never_goes_to_another(
+    win, monkeypatch, results
+) -> None:
+    fakes = _uploads(win, monkeypatch)
+    finish = fakes["upload_finish_times"]
+    win._upload_finish_stream()
+    _run_uploads(win)  # arrived at the token "tok"
+    win._edit_token.setText("tok2")
+    finish.side_effect = ValueError("Connection error: down")
+    results.write_text("of tok2\n", encoding="utf-8")
+    win._upload_finish_stream()
+    _run_uploads(win)  # kept for "tok2"
+    win._edit_token.setText("tok")
+    results.write_text("of tok\n", encoding="utf-8")
+    win._http_cfg["sent_priority_finish"] = ""  # the number due at "tok" again
+    win._check_resend(resend.FINISH)
+    _run_uploads(win)
+    assert finish.call_args.args[1:] == ("tok", "dev", ["of tok"], 3)
+
+
+def test_a_try_a_later_upload_overtook_is_not_kept(win, monkeypatch, results) -> None:
+    """Kept, the older lines would go once more after the later ones."""
+    fakes = _uploads(win, monkeypatch)
+    win._upload_finish_stream()
+    results.write_text("both\n", encoding="utf-8")
+    win._upload_finish_stream()
+    first, last = (call.args for call in win._start_upload.call_args_list)
+    win._start_upload.reset_mock()
+    last[0]()
+    last[1](ValueError("Connection error: down"))
+    results.write_text("7#0 10:0:1.000#finish#\n", encoding="utf-8")
+    first[0]()
+    first[1](ValueError("Connection error: down"))  # it fails after the later one
+    win._check_resend(resend.FINISH)
+    _run_uploads(win)
+    assert fakes["upload_finish_times"].call_args.args[3:] == (["both"], 2)
+
+
 def test_a_file_waited_for_uses_no_revision_up(win, monkeypatch, results) -> None:
     fakes = _uploads(win, monkeypatch)
     _sent_before(win, lines=1)
