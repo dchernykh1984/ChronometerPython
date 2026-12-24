@@ -48,6 +48,13 @@ def portable_path(picked: str) -> str:
     return picked
 
 
+def compared(path: str) -> str:
+    """A path as two spellings of it compare: from :func:`base_dir` when it lies inside,
+    however it is kept, case aside as Windows and macOS put it aside."""
+    home = f"{_composed(base_dir()).as_posix()}/".casefold()
+    return _composed(app_path(path)).as_posix().casefold().removeprefix(home)
+
+
 def _composed(path: Path) -> Path:
     """For comparing: a Mac's disk may keep a letter and its mark apart (U+0439 as
     U+0438 U+0306) where the dialog names the same folder with the one letter."""

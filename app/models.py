@@ -7,7 +7,7 @@ import time
 import uuid
 from collections.abc import Callable
 
-from app.paths import app_path
+from app.paths import app_path, compared
 
 # Persisted HTTP/site settings for pushing timing data to the cycling site. Kept in a
 # separate key=value file so it never disturbs the positional groupsList.txt parsing.
@@ -106,7 +106,7 @@ def same_file(first: str, second: str) -> bool:
     """Two spellings of one file, as the config would read them back, case aside as
     Windows and macOS put it aside, from the program's folder or whole; an empty path is
     no file."""
-    one, other = (str(app_path(kept_path(path))).casefold() for path in (first, second))
+    one, other = (compared(kept_path(path)) for path in (first, second))
     return bool(kept_path(first)) and one == other
 
 

@@ -14,6 +14,7 @@ from app.models import (
     load_config,
     load_http_config,
     read_file_lines,
+    same_file,
     save_config,
     save_http_config,
 )
@@ -116,3 +117,13 @@ def test_the_other_files_own_path_is_refused_however_it_is_spelt(
     win._edit_groups_file.setText(str(race_dir / "data/groups.txt"))
     win._on_select_results_file()
     assert win._edit_results_file.text() == "data/results.txt"
+
+
+def test_one_file_is_one_in_a_macs_folder_with_a_letter_in_two_parts(
+    monkeypatch, tmp_path
+):
+    apart, joined = "\u0438\u0306", "\u0439"
+    monkeypatch.setattr(paths, "base_dir", lambda: tmp_path / f"race {apart}")
+    whole = str(tmp_path / f"race {joined}" / "data" / "groups.txt")
+    assert same_file("data/groups.txt", whole)
+    assert not same_file("data/results.txt", whole)
