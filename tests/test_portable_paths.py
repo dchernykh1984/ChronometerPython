@@ -74,3 +74,41 @@ def test_relative_http_config_is_kept_with_the_event(race_dir):
     assert load_http_config("data/http_config.txt")["device_id"] == "test-device"
     assert (race_dir / "data/http_config.txt").exists()
     assert not (Path.cwd() / "data").exists()
+
+
+def test_files_picked_inside_the_folder_go_along_with_its_copy(
+    win, race_dir, monkeypatch
+):
+    """The dialog answers with a whole path: kept so, the copy of the folder made for
+    the next event would write its marks into this event's file."""
+    win._chk_freeze.setChecked(False)
+    pickers = {
+        win._on_select_results_file: win._edit_results_file,
+        win._on_select_groups_file: win._edit_groups_file,
+        win._on_select_start_protocol: win._edit_start_protocol,
+    }
+    inside, outside = (str(race_dir / "data/list"), str(race_dir.parent / "list"))
+    for folder, kept in ((inside, "data/list"), (outside, outside)):
+        for n, (pick, field) in enumerate(pickers.items()):
+            for dialog in ("getSaveFileName", "getOpenFileName"):
+                monkeypatch.setattr(
+                    mw.QFileDialog, dialog, lambda *a, p=f"{folder}{n}.txt": (p, "")
+                )
+            pick()
+            assert field.text() == f"{kept}{n}.txt"
+
+
+def test_the_other_files_own_path_is_refused_however_it_is_spelt(
+    win, race_dir, monkeypatch
+):
+    win._chk_freeze.setChecked(False)
+    win._edit_groups_file.setText("data/groups.txt")
+    win._edit_results_file.setText("data/results.txt")
+    monkeypatch.setattr(mw.QMessageBox, "warning", lambda *a: None)
+    monkeypatch.setattr(
+        mw.QFileDialog,
+        "getSaveFileName",
+        lambda *a: (str(race_dir / "data/groups.txt"), ""),
+    )
+    win._on_select_results_file()
+    assert win._edit_results_file.text() == "data/results.txt"
