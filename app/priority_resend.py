@@ -145,11 +145,11 @@ def wants_resend(
     return cfg.get(f"sent_priority_{stream}", "") != str(priority)
 
 
-def may_be_due(cfg: dict[str, str], stream: str) -> bool:
+def may_be_due(cfg: dict[str, str], stream: str, priority: int) -> bool:
     """Something of the stream is not known to have arrived, whatever the target: an
-    upload is owed, or the number the site holds is unknown since another went."""
-    unknown = not cfg.get(f"sent_priority_{stream}") and sent_of(cfg, stream)
-    return bool(cfg.get(f"owed_{stream}") or unknown)
+    upload is owed, or the number the site holds is another, or unknown."""
+    other = cfg.get(f"sent_priority_{stream}") != str(priority) and sent_of(cfg, stream)
+    return bool(cfg.get(f"owed_{stream}") or other)
 
 
 def file_lines(path: str) -> list[str] | None:

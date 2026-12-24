@@ -1842,7 +1842,7 @@ class MainWindow(QMainWindow):
         ):
             self._resend_retry[stream].stop()
             self._upload_stream(stream, again=True)
-        elif resend.may_be_due(self._http_cfg, stream) and not busy:
+        elif not busy and resend.may_be_due(self._http_cfg, stream, self._priority()):
             self._arm_resend(stream)
 
     def _arm_resend(self, stream: str, tried: resend.Unanswered | None = None) -> None:
