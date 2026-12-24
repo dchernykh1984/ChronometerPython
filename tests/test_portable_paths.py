@@ -146,6 +146,12 @@ def test_the_other_files_own_path_is_refused_in_a_folder_reached_by_a_link(
     assert said == ["Output files for groups and results must not be the same!"] * 2
 
 
+def test_a_path_in_the_folder_compares_alike_at_the_root_of_a_drive(monkeypatch):
+    # The folder of a program put at a stick's root ends in a slash of its own.
+    monkeypatch.setattr(paths, "base_dir", lambda: Path("/"))
+    assert paths.compared("data/groups.txt") == "data/groups.txt"
+
+
 def test_one_file_is_one_in_a_macs_folder_with_a_letter_in_two_parts(
     monkeypatch, tmp_path
 ):
