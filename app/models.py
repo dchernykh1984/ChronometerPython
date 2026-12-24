@@ -34,6 +34,9 @@ _HTTP_CONFIG_DEFAULTS: dict[str, str] = {
     "sent_group": "",
     "sent_priority_finish": "",
     "sent_priority_group": "",
+    # The target's digest while the site has not answered the stream's last upload.
+    "owed_finish": "",
+    "owed_group": "",
 }
 
 

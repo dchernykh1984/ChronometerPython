@@ -70,9 +70,25 @@ def test_a_resend_goes_only_to_the_last_target_with_another_or_unknown_number() 
     assert resend.wants_resend(cfg, resend.FINISH, TARGET, 50, in_flight=False)
 
 
+def test_an_upload_is_owed_to_its_target_until_the_last_one_is_answered() -> None:
+    cfg = {"rev_finish": "4"}
+    resend.upload_waits(cfg, resend.FINISH, TARGET)
+    assert resend.wants_resend(cfg, resend.FINISH, TARGET, 50, in_flight=False)
+    assert not resend.wants_resend(cfg, resend.FINISH, TARGET, 50, in_flight=True)
+    assert not resend.wants_resend(cfg, resend.GROUP, TARGET, 50, in_flight=False)
+    other = resend.digest("https://s", "new-token", "dev", "C:/race/results.txt", 0)
+    assert not resend.wants_resend(cfg, resend.FINISH, other, 50, in_flight=False)
+    assert not resend.upload_answered(cfg, resend.FINISH, 3)  # the one before it
+    assert resend.wants_resend(cfg, resend.FINISH, TARGET, 50, in_flight=False)
+    assert resend.upload_answered(cfg, resend.FINISH, 4)
+    assert not resend.wants_resend(cfg, resend.FINISH, TARGET, 50, in_flight=False)
+
+
 def test_a_missing_file_waits_and_an_empty_one_too_unless_the_last_was_empty() -> None:
     assert resend.lines_to_send(None, Sent(TARGET, 1, 2)) is None
     assert resend.lines_to_send([], Sent(TARGET, 1, 2)) is None
+    assert resend.lines_to_send([], None) is None  # none has arrived yet
+    assert resend.lines_to_send(["1#0 0:0:1#"], None) == ["1#0 0:0:1#"]
     assert resend.lines_to_send([], Sent(TARGET, 1, 0)) == []
     assert resend.lines_to_send(["1#0 0:0:1#"], Sent(TARGET, 1, 0)) == ["1#0 0:0:1#"]
 

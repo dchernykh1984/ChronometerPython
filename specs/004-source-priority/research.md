@@ -44,8 +44,8 @@ Facts about the program are from its code on 2026-12-14 (main 6524a65).
      upload carrying another number than `sent_priority_*` starts, `sent_priority_*` is cleared on disk -- unknown
      until a success records the number again --, so a failure, a timeout the site did store, or a close dropping
      the answer (`closeEvent` disconnects the workers) leaves the number unknown, and it is sent again, at start
-     too. An upload carrying the recorded number changes nothing: with the priority untouched, a lost network
-     sends nothing that today's program would not;
+     too. An upload carrying the recorded number changes nothing here; since 2026-12-24 one the site did not
+     answer is tried again whatever its number (`specs/app/chronometer.md`, "Site exchange");
   4. with the stream's next revision and the lines of the file its last upload read (the path of condition 1) as
      they are, read in the worker as today's upload reads them; a file that is missing or unreadable waits for the
      next try, and so does an empty one unless the last successful upload was itself empty (its line count kept

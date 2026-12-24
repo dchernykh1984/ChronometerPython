@@ -57,6 +57,7 @@ from app.connectors.boards import many as board_picks
 from app.connectors.boards import scan as board_scan
 from app.device_files import side_file, sidecar_of
 from app.http_io import (
+    RefusedError,
     RevisionConflictError,
     fetch_groups,
     fetch_start_list,
@@ -232,7 +233,7 @@ class MainWindow(QMainWindow):
         if why:
             self._append_log(f"  {why}")
         self._write_sidecars()  # beside the files there are
-        for stream in resend.STREAMS:  # changed while the site could not be reached
+        for stream in resend.STREAMS:  # owed, or changed, since the site was reached
             self._check_resend(stream)
         if self._results_path():
             self._timing()  # replays reads a crash left, retries waiting crossings
@@ -1828,8 +1829,9 @@ class MainWindow(QMainWindow):
         return site, token, device, self._results_path(), self._point()
 
     def _check_resend(self, stream: str) -> None:
-        """Send the stream again when the number its last upload carried is not the
-        current one: to that upload's target only, none of its uploads in flight."""
+        """Send the stream again when its last upload did not arrive, or carried a
+        number that is not the current one: to that upload's target only, none of its
+        uploads in flight."""
         target = None if self._filling_http else self._site_target(stream)
         if target is None:
             return
@@ -1901,7 +1903,8 @@ class MainWindow(QMainWindow):
         known: str = "",
     ) -> None:
         """An upload's answer: what it carried recorded from its own values, then the
-        check run again -- at once after a success, after a pause after a failure."""
+        check run again -- at once after a success, after a pause after a failure, and
+        not at all after a refusal."""
         self._in_flight[stream] -= 1
         if result is _NOTHING_TO_SEND:
             key = f"sent_priority_{stream}"
@@ -1914,17 +1917,22 @@ class MainWindow(QMainWindow):
             )
             self._arm_resend(stream)
             return
-        if isinstance(result, Exception):
+        if isinstance(result, RefusedError):
             self._append_log(f"  site upload error: {result}")
+            last = resend.upload_answered(self._http_cfg, stream, rev)
+            save_http_config(self._http_cfg)
             # One refused behind a later upload of this window met no other computer.
-            latest = self._http_cfg.get(f"rev_{stream}") == str(rev)
-            if latest and isinstance(result, RevisionConflictError):
+            if last and isinstance(result, RevisionConflictError):
                 for line in _SAME_DEVICE_ID:
                     self._append_log(f"  {line}")
+            return
+        if isinstance(result, Exception):
+            self._append_log(f"  site upload error: {result}")
             self._arm_resend(stream)
             return
         stored, lines = cast("tuple[int, int]", result)
         self._append_log(f"  site: uploaded {stored} item(s), priority {priority}")
+        resend.upload_answered(self._http_cfg, stream, rev)
         done = Sent(target, rev, lines)
         if resend.upload_succeeded(self._http_cfg, stream, done, priority):
             save_http_config(self._http_cfg)
@@ -1948,17 +1956,20 @@ class MainWindow(QMainWindow):
 
     def _upload_stream(self, stream: str, again: bool = False) -> None:
         """Push the stream's file with the device's priority, read in the worker. Sent
-        ``again`` for a priority changed, the file its last upload read goes as it is
-        now: nothing when it is missing or unreadable, or empty while the last upload
+        ``again`` by itself, the file its last upload read goes as it is now: nothing
+        when it is missing or unreadable, or empty while the last upload that arrived
         was not (spec 004, research R2)."""
         target = None if self._closing else self._site_target(stream)
         if target is None:
             return
         site, token, device, path, point = target
+        here = resend.digest(*target)
         priority = self._priority()
         last = resend.sent_of(self._http_cfg, stream)
         known = self._http_cfg.get(f"sent_priority_{stream}", "")
-        resend.upload_starts(self._http_cfg, stream, priority)  # saved just below
+        resend.upload_starts(self._http_cfg, stream, priority)  # both saved just below
+        if not again:  # a re-send that finds nothing to send owes no more than before
+            resend.upload_waits(self._http_cfg, stream, here)
         rev = self._next_revision(
             "rev_group" if stream == resend.GROUP else "rev_finish"
         )
@@ -1966,8 +1977,6 @@ class MainWindow(QMainWindow):
         def send() -> object:
             if not again:
                 lines = read_file_lines(path)
-            elif last is None:  # never: a re-send follows a success
-                return _NOTHING_TO_SEND
             else:
                 found = resend.lines_to_send(resend.file_lines(path), last)
                 if found is None:
@@ -1987,7 +1996,6 @@ class MainWindow(QMainWindow):
                 )
             return stored, len(lines)
 
-        here = resend.digest(*target)
         self._in_flight[stream] += 1
         self._start_upload(
             send,

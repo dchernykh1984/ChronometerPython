@@ -13,9 +13,8 @@
    stream is not sent; the point changed to 3, or the device id made anew, then priority 2: nothing is sent until
    the next mark. Change the priority while an upload is in flight, or set it back: the answer records the number that
    upload carried, and the check after it sends the current one; an upload carrying another number that timed out, or
-   whose answer a close dropped, leaves it unknown and it is sent again, at start too. With the priority untouched
-   and the network gone, nothing more is sent than today; offline, a failed re-send waits its pause, no loop. All
-   crossings deleted on purpose, then a new priority: the empty stream carries it.
+   whose answer a close dropped, leaves it unknown and it is sent again, at start too. Offline, a failed upload
+   waits its pause, no loop. All crossings deleted on purpose, then a new priority: the empty stream carries it.
 4. **No network, a restart, a stick pulled out** (R2): a priority change is tried again with a growing pause and
    reaches the site when it is back; the action log says each try. Change it offline and restart: it is sent at
    start. Pull out the stick holding the results file: the re-send waits, and no empty snapshot is sent.
