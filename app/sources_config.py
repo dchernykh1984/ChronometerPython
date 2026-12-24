@@ -13,7 +13,7 @@ from typing import Any
 from app.connectors import BOARDS, find
 from app.connectors.boards import boards
 from app.models import read_file_lines
-from app.paths import app_path
+from app.paths import app_path, portable_path
 from app.results_file import write_in_one_step
 
 SOURCES_PATH = str(app_path("data", "sources.txt"))
@@ -41,6 +41,8 @@ def load_sources(path: str = SOURCES_PATH) -> dict[str, str]:
         cfg["source"] = "hand"
     if cfg["beam_records"] not in BEAM_RECORDS:
         cfg["beam_records"] = "riders"
+    # An older version kept a file picked whole: a copied folder read the first one's.
+    cfg["start_protocol"] = portable_path(cfg["start_protocol"])
     _carry_over_board(cfg)
     return cfg
 

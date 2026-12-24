@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app import paths
 from app import sources_config as sc
 
 
@@ -22,6 +23,15 @@ def test_settings_round_trip_and_unknown_keys_stay(tmp_path):
     again = sc.load_sources(path)
     assert again["source"] == "chips" and again["later"] == "kept"
     assert sc.connector_settings(again, "replay") == {"path": "r.txt", "speed": 10}
+
+
+def test_a_start_protocol_kept_whole_before_is_read_from_the_folder(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(paths, "base_dir", lambda: tmp_path / "race")
+    path = tmp_path / "sources.txt"
+    path.write_text(f"start_protocol={tmp_path}/lists/start.txt\n", encoding="utf-8")
+    assert sc.load_sources(str(path))["start_protocol"] == "../lists/start.txt"
 
 
 def test_a_bad_value_falls_back_to_defaults(tmp_path):
