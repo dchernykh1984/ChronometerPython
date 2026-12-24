@@ -30,8 +30,9 @@ Facts about the program are from its code on 2026-12-14 (main 6524a65).
   1. only to the target the stream was last sent to: each stream keeps, in `http_config.txt`, what its last
      successful upload carried -- a digest of the site, the token, the device id, the point (the results stream) and
      the file's path, compared as the program compares paths (`_same_file`: a path typed with backslashes is the
-     same after a restart) (`sent_finish`, `sent_group`), and its priority (`sent_priority_finish`,
-     `sent_priority_group`) --, recorded from the values the upload was made with, handed back with its answer,
+     same after a restart, one kept whole the same once it is kept from the folder) (`sent_finish`, `sent_group`),
+     and its priority (`sent_priority_finish`, `sent_priority_group`) --,
+     recorded from the values the upload was made with, handed back with its answer,
      never from the settings when the answer comes, with the revision it carried: a success of a lower revision than
      the one recorded is ignored, as two uploads of one stream may answer out of order; a stream whose recorded
      target is not the current one is not sent -- a laptop with last week's groups file never sends it to this

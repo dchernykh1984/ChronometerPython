@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app import paths
 from app import priority_resend as resend
 from app.priority_resend import Sent
 
@@ -28,6 +29,17 @@ def test_the_target_is_the_site_token_device_point_and_file_as_paths_compare() -
     # the groups stream has no point
     assert resend.digest("https://s", "t", "d", "g.txt", None) != resend.digest(
         "https://s", "t", "d", "g.txt", 0
+    )
+
+
+def test_a_file_picked_again_from_the_folder_is_the_target_it_was(
+    monkeypatch, tmp_path
+) -> None:
+    """Else what is owed under the whole path an older version kept would never go."""
+    monkeypatch.setattr(paths, "base_dir", lambda: tmp_path)
+    whole, kept = str(tmp_path / "data" / "groups.txt"), "data/groups.txt"
+    assert resend.digest("https://s", "t", "d", whole, None) == resend.digest(
+        "https://s", "t", "d", kept, None
     )
 
 
