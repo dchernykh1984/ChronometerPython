@@ -127,6 +127,26 @@ def test_revision_increments_across_uploads(win, tmp_path, monkeypatch):
     assert fake.call_args_list[1].args[4] == 2
 
 
+def test_a_conflict_tells_the_way_out_unless_a_later_upload_overtook_it(win):
+    """The site keeps the later file of a device id: with the last one sent refused, it
+    holds another computer's, and an id of its own is this one's way out."""
+    win._start_upload = Mock()
+    win._upload_finish_stream()
+    win._upload_finish_stream()
+    first, last = (call.args[1] for call in win._start_upload.call_args_list)
+    refused = mw.RevisionConflictError("HTTP 409: A newer snapshot is stored")
+
+    def logged():
+        return [win._log.item(i).text() for i in range(win._log.count())]
+
+    before = len(logged())
+    first(refused)  # the second one got there before it
+    assert logged()[before:] == [f"  site upload error: {refused}"]
+    last(refused)
+    assert logged()[before + 1] == f"  site upload error: {refused}"
+    assert "Press Generate" in "".join(logged()[before + 2 :])
+
+
 def test_no_upload_without_credentials(win, tmp_path):
     win._start_upload = Mock()
     win._http_cfg["token"] = ""  # missing token
