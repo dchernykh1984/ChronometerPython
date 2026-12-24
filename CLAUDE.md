@@ -29,8 +29,8 @@ their docstrings. Keep the ported behaviour unless a change is asked for.
 frozen (PyInstaller; on macOS the folder containing the `.app` bundle) and the
 current working directory in development. Every data file is resolved against
 it, so one copied folder per event keeps its own settings, results and counters.
-Config values keep their original spelling; a file picked in a dialog inside this
-folder is kept from it (`portable_path`), and two spellings of a path compare by
+A path is kept from it, out of it too (`../`, `portable_path`), whenever it is saved;
+only one on another drive or volume stays absolute. Two spellings of a path compare by
 `compared`.
 
 - `data/groupsList.txt` - group list plus the two file paths, positional format.
