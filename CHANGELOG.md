@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.10.0](https://github.com/dchernykh1984/ChronometerPython/compare/v0.9.0...v0.10.0) (2026-12-25)
+
+
+### Features
+
+* **paths:** the results, groups and start protocol paths are saved from the program's folder, out of it too, so a copied folder uses its own files ([150e0f3](https://github.com/dchernykh1984/ChronometerPython/commit/150e0f394209b0e64b5c6aff617150224b2c9315))
+
+
+### Bug Fixes
+
+* **config:** the groups' own file is refused for the results in a Mac's folder with a letter kept in two parts too ([e0adee6](https://github.com/dchernykh1984/ChronometerPython/commit/e0adee660bf128f427ba4a36a0a59ad4aa606dcf))
+* **files:** a results file kept whole and one kept from the program's folder are told to be the same file (review) ([f5f7d19](https://github.com/dchernykh1984/ChronometerPython/commit/f5f7d19258f2754f084db08a08ec786628bef320))
+* **files:** a results, groups or start protocol file picked inside the program's folder goes along with a copy of it, so the next event's marks no longer go into this one's file ([cc7ac97](https://github.com/dchernykh1984/ChronometerPython/commit/cc7ac97ef84a05569045a9095d99008932122eed))
+* **files:** in a folder reached by a link the other list's own file is refused again, it was taken for this one ([4a98531](https://github.com/dchernykh1984/ChronometerPython/commit/4a98531b4505687bb784479891f2cffc4ae43359))
+* **paths:** a file picked through a link to a folder the program lies in is kept from the program, a copy of that folder no longer writes over it ([95e1a45](https://github.com/dchernykh1984/ChronometerPython/commit/95e1a455ce8a98d1c5513ad8c8862cea3c6e44ed))
+* **paths:** a file picked through a link to the program's own folder is the folder's own, a copy of the folder no longer writes over it ([5fdcc73](https://github.com/dchernykh1984/ChronometerPython/commit/5fdcc73835742e2524e7c2afabeaf5468847be36))
+* **paths:** a link in a path stays as it is spelt, a file on another volume stays whole, and a share that is gone stops neither a save nor the closing ([d2da048](https://github.com/dchernykh1984/ChronometerPython/commit/d2da0484da84802bf2cbf4b0834675044254c907))
+* **paths:** a start protocol an older version kept by its whole path is read from the program's folder ([234a42d](https://github.com/dchernykh1984/ChronometerPython/commit/234a42dc9a4414ad9c326fabc3bae4285e6710eb))
+* **site:** a changed priority's own failed try no longer gives up when its pause ends while a field of the site's box is edited ([9ef7bc4](https://github.com/dchernykh1984/ChronometerPython/commit/9ef7bc44e673c4879fd4f5b4d80e718154f2871d))
+* **site:** a group's start still to be sent goes after its file is picked again from the folder, no longer waiting under the whole path ([8980f13](https://github.com/dchernykh1984/ChronometerPython/commit/8980f134f15073a9e14b54d25e8a38da33dc56b8))
+* **site:** a new event's first failed upload is tried again after 10 s, no longer after the minutes the last event's had waited ([6d8c53d](https://github.com/dchernykh1984/ChronometerPython/commit/6d8c53db27ae91a8d655e0bfab3c461a75b4f240))
+* **site:** a priority changed while a site field is being edited still goes, it was let go until the next mark ([600f010](https://github.com/dchernykh1984/ChronometerPython/commit/600f0107b9b2e353b75294151e428817991af6fb))
+* **site:** a priority changed, or a mark still to be sent, goes once the site refuses an upload a later one overtook ([b1f976e](https://github.com/dchernykh1984/ChronometerPython/commit/b1f976ef3202d82e47bc021f284d186abb403aa4))
+* **site:** a refused upload is logged in the site's own words, and one refused because another computer sends under the same Device ID says to press Generate ([a9adbed](https://github.com/dchernykh1984/ChronometerPython/commit/a9adbed64512d20e03e516a7363529598cddcbda))
+* **site:** a results file gone as its upload reads it is waited for, no longer sent empty over the site's stream ([83bb9d1](https://github.com/dchernykh1984/ChronometerPython/commit/83bb9d164e688ed0038c911f0f8bcd81fd23c57d))
+* **site:** an upload sent to an address that redirects says which address to put there, not HTTP 422 about the marks ([701fe45](https://github.com/dchernykh1984/ChronometerPython/commit/701fe45142d2c41867d529d1cbf8abd997826891))
+* **site:** an upload that did not reach the site is tried again by itself, after a pause and at the next start, so a group's start or the last finisher saved without a network gets there ([e0d8e9d](https://github.com/dchernykh1984/ChronometerPython/commit/e0d8e9d5cb54b7aa18339ef577f6e1d3f479676b))
+* **site:** an upload the site did not answer goes again at the revision it had, a laptop left offline no longer climbs past a later file and replaces it (review) ([112f0ac](https://github.com/dchernykh1984/ChronometerPython/commit/112f0ac4e8309371efed1f6f263881840d7115a0))
+* **site:** an upload the site refused is not sent again by a start or a changed priority either, until another arrives (review) ([ca639bc](https://github.com/dchernykh1984/ChronometerPython/commit/ca639bcec3e77ceb648e12f9d228ef26ade8dd71))
+* **site:** an upload waiting for its next try does not give up when the pause ends while a field of the site's box is edited (review) ([95b5123](https://github.com/dchernykh1984/ChronometerPython/commit/95b51230d5ddb39504fac069189a5f82bc31878f))
+* **site:** what is owed goes once a stick's letter changes with the program at its root too ([821d78f](https://github.com/dchernykh1984/ChronometerPython/commit/821d78fccef6aefcb3667637a2fa7509bb625131))
+
+
+### Documentation
+
+* a try the site did not answer goes again as it went, in the re-send's research and contract too, and how paths compare in both guides ([5205e8d](https://github.com/dchernykh1984/ChronometerPython/commit/5205e8dea351760c1a3a28987054629daeb6d8d4))
+* CLAUDE.md and the review skills tell the paths' present rule ([89859d0](https://github.com/dchernykh1984/ChronometerPython/commit/89859d0946c73cc579e7316a1ac633ea3a35d61b))
+* copy the folder once the last marks are on the site, and a file picked inside the folder is kept from it (review) ([b843689](https://github.com/dchernykh1984/ChronometerPython/commit/b843689c2a5d901c3528da5fcdddd64f26b65016))
+
 ## [0.9.0](https://github.com/dchernykh1984/ChronometerPython/compare/v0.8.4...v0.9.0) (2026-12-17)
 
 
