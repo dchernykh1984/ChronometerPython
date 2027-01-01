@@ -139,7 +139,8 @@ Python is pinned to 3.14.
 release-please owns versioning: merging conventional commits to `main` opens a
 release PR, and merging that cuts the tag, builds the portable apps for every
 platform and attaches them to the GitHub release. Do not bump the version in
-`pyproject.toml` by hand.
+`pyproject.toml` by hand. Only the ten newest releases and builds stay: each
+release deletes the older ones, their tags stay.
 
 ## Coding agent context
 
